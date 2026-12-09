@@ -85,7 +85,7 @@ export function createKaidanPalace(){
   // 四隅の円筒の柱（中心は本体の角から少し内側）。前は1段目の高さ、後ろは最上段の高さ
   [[D/2-K.COL_IN,H],[-D/2+K.COL_IN,n*H]].forEach(([z,h])=>{
     [-W/2+K.COL_IN,W/2-K.COL_IN].forEach(x=>{
-      const geo=new THREE.CylinderGeometry(K.COL_R,K.COL_R,h,32);
+      const geo=new THREE.CylinderGeometry(K.COL_R,K.COL_R,h,12);
       const col=kaidanMesh(geo,kaidanMat);
       col.position.set(x,h/2,z);
       group.add(col);
