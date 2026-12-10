@@ -7,6 +7,7 @@
 //    頂点の色の 1 メッシュ＋輪郭線 1 メッシュ（描画 2 回）。目には輪郭線なし
 //    輪郭線は法線方向に押し出した裏面。押し出しは作業台と同じく、パーツの行列を掛ける前の形で行い、ジオメトリに焼き込む
 //    height: 全体の高さ [m]（浮き輪の底から頭のてっぺんまで）。null ならモデル単位のまま（高さ EBIDORI_HEIGHT）
+//  createEbidoriInstances(count, {height, glow}): たくさんのえびどりをまとめて描く（InstancedMesh 2 つ。何匹でも描画 2 回。下に説明）
 //  EBIDORI_RING: 浮き輪の大きさ（モデル単位）。水に浮かべるときの沈み具合に使う
 //  （形は workspace/ebidori.html と同じ）
 // ============================================================
@@ -177,4 +178,38 @@ export function createEbidori({ height = null, glow = EBIDORI.GLOW } = {}) {
   root.add(b, o)
   if (height) root.scale.setScalar(height / EBIDORI_HEIGHT)
   return root
+}
+
+// ============================================================
+//  createEbidoriInstances(count, {height, glow}): たくさんのえびどりをまとめて描く（InstancedMesh 2 つ。何匹でも描画 2 回）
+//    set(i, matrix): i 匹目を matrix（浮き輪の真ん中の底・+z が正面の、世界での行列。大きさは height で決まるので入れない）に置く
+//    commit(): set のあとに 1 回（行列を GPU へ送る）
+//    画面の外でも描く（frustumCulled = false）。影は落とさない
+// ============================================================
+export function createEbidoriInstances(count, { height = 1, glow = EBIDORI.GLOW } = {}) {
+  const { body, line } = buildGeos()
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color(glow, glow, glow) })
+  mat.onBeforeCompile = sh => {
+    sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vColor;')
+  }
+  const lineMat = new THREE.MeshBasicMaterial({ color: EBIDORI.LINE, side: THREE.BackSide })
+  const group = new THREE.Group(); group.name = 'ebidoris'
+  const make = (geo, m, name) => {
+    const im = new THREE.InstancedMesh(geo, m, count); im.name = name
+    im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    group.add(im); return im
+  }
+  const bodyIM = make(body, mat, 'えびどり')
+  const lineIM = make(line, lineMat, 'えびどり(線)'); lineIM.userData.outline = true
+  const k = height / EBIDORI_HEIGHT
+  const S = new THREE.Matrix4().makeScale(k, k, k), _M = new THREE.Matrix4()
+  return {
+    group,
+    set(i, matrix) {
+      _M.multiplyMatrices(matrix, S)
+      bodyIM.setMatrixAt(i, _M); lineIM.setMatrixAt(i, _M)
+    },
+    commit() { bodyIM.instanceMatrix.needsUpdate = true; lineIM.instanceMatrix.needsUpdate = true },
+  }
 }
