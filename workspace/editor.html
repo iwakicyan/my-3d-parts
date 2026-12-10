@@ -124,6 +124,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 (function() {
 
 const canvas = document.getElementById('eb-canvas');
@@ -900,6 +901,16 @@ function resetPartGeo(m){
   const g=m.geometry;
   m.children.forEach(c=>{if(c.userData.outline&&c.geometry===g)c.geometry=g0;});
   m.geometry=g0; g.dispose(); delete m.userData.origGeo;
+  syncOutlines(m);
+}
+// 本体と別の形（頂点をまとめてなめらかにした形）を持つ輪郭線（userData.smoothOutline）は、本体の今の形から作り直す
+function syncOutlines(m){
+  m.children.forEach(c=>{
+    if(!c.userData.outline||!c.userData.smoothOutline||c.geometry===m.geometry)return;
+    const s=m.geometry.clone(); s.deleteAttribute('normal'); if(s.getAttribute('uv'))s.deleteAttribute('uv');
+    const g=mergeVertices(s,1e-4); g.computeVertexNormals(); s.dispose();
+    c.geometry.dispose(); c.geometry=g;
+  });
 }
 function fixNormals(m){
   const g=m.geometry, na=g.attributes.normal, n0=m.userData.origGeo&&m.userData.origGeo.attributes.normal;
@@ -923,6 +934,7 @@ function geoChanged(m){
   g.attributes.position.needsUpdate=true;
   fixNormals(m);
   g.computeBoundingBox(); g.computeBoundingSphere();
+  syncOutlines(m);
 }
 const r4=v=>Math.round(v*1e4)/1e4;
 // 元の形から変わった頂点 [[番号, x, y, z], ...]（変わっていなければ null）
@@ -1274,6 +1286,7 @@ updateGroupBtns();
 // 例：const obj=createXXX(); addObject(obj);
 //   置いたオブジェクトの中のメッシュが構成パーツになる（一覧に並び、選んで動かせる）
 //   輪郭線などの補助のメッシュは userData.outline=true にして本体の子にしておくと、一覧に出ず本体と一緒に動く
+//     輪郭線を本体と別の形（mergeVertices でなめらかにした形）で作ったときは userData.smoothOutline=true も入れておくと、頂点を動かしたとき本体の形から作り直す
 //   パーツの原点が回転・拡大縮小の中心になる。形の中心で回したいときはジオメトリを中心へ寄せて position で置く
 //   左右対称は置いたオブジェクトの座標の x=0 が鏡の面
 //   色を変えると自発光は変えない。material.userData.emissiveK（色に対する割合）を入れておくと色に合わせて変える
