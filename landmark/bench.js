@@ -59,8 +59,7 @@ export function createBench({ height = null } = {}) {
   mesh.name = 'ベンチ'; mesh.castShadow = true; mesh.receiveShadow = true;
   const root = new THREE.Group(); root.name = 'bench';
   root.add(mesh);
-  const k = height ? height / BENCH_HEIGHT : 1;
-  root.scale.setScalar(k);
-  root.userData.footprint = { halfW: BENCH_BOUNDS.w / 2 * k, halfD: BENCH_BOUNDS.d / 2 * k };   // 当たり判定用（ローカル XZ の矩形・m）
+  if (height) root.scale.setScalar(height / BENCH_HEIGHT);
+  root.userData.footprint = { halfW: BENCH_BOUNDS.w / 2, halfD: BENCH_BOUNDS.d / 2 };   // 当たり判定用（root のローカル XZ の矩形。root の拡大は当たり判定の側で掛かる）
   return root;
 }

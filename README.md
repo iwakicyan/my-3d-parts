@@ -53,7 +53,7 @@ Three.js 3Dパーツライブラリ
 
 ## landmark（建造物）
 
-- `bench.js` — ベンチ・`createBench({height})`・茶の直方体（3×1×1）の台の上に、上の面をすぼめた薄い座面（明るい色）を左（-x）寄りに載せる・作業台で確定した配置（`BENCH_LAYOUT`。パーツごとの 4x4 行列・色・動かした頂点）をジオメトリに焼き込み、頂点の色の 1 メッシュにまとめる・輪郭線なし・原点=底面の中心・+z が正面・長い辺が x・height で全体の高さ[m]（モデル単位の大きさ `BENCH_BOUNDS`、高さ `BENCH_HEIGHT`≒1.054）・`userData.footprint` 付き（height で縮めた後の m）（形は workspace/bench.html と同じ）
+- `bench.js` — ベンチ・`createBench({height})`・茶の直方体（3×1×1）の台の上に、上の面をすぼめた薄い座面（明るい色）を左（-x）寄りに載せる・作業台で確定した配置（`BENCH_LAYOUT`。パーツごとの 4x4 行列・色・動かした頂点）をジオメトリに焼き込み、頂点の色の 1 メッシュにまとめる・輪郭線なし・原点=底面の中心・+z が正面・長い辺が x・height で全体の高さ[m]（モデル単位の大きさ `BENCH_BOUNDS`、高さ `BENCH_HEIGHT`≒1.054）・`userData.footprint` 付き（形は workspace/bench.html と同じ）
 - `TORCH.js` — 惑星 coccolith ランドマーク #01・三角錐クリップ構造・発光あり・`createTORCH()`
 - `lowpoly_torii01.js` — 鳥居・ローポリ・`createTorii()`
 - `lowpoly_lighthouse01.js` — 灯台・ローポリ・`createLighthouse()`
