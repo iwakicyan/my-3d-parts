@@ -63,3 +63,19 @@ export function createBench({ height = null } = {}) {
   root.userData.footprint = { halfW: BENCH_BOUNDS.w / 2, halfD: BENCH_BOUNDS.d / 2 };   // 当たり判定用（root のローカル XZ の矩形。root の拡大は当たり判定の側で掛かる）
   return root;
 }
+
+// たくさんのベンチをまとめて描く（InstancedMesh 1 つ・何個でも描画 1 回）
+//   set(i, matrix) で i 個目を置き（matrix はベンチの原点の置き場所。height の拡大はこちらで掛ける）、置き終わったら commit()
+//   動かないので、commit() で全部を囲む球を計算し直し、画面の外なら描かない
+//   当たり判定は描くものと別なので、使う側で footprint（BENCH_BOUNDS の半分）を持つ Object3D を置く
+export function createBenchInstances(count, { height = null, castShadow = true } = {}) {
+  const im = new THREE.InstancedMesh(benchGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true }), count);
+  im.name = 'ベンチ'; im.castShadow = castShadow; im.receiveShadow = false;
+  const k = height ? height / BENCH_HEIGHT : 1;
+  const S = new THREE.Matrix4().makeScale(k, k, k), _M = new THREE.Matrix4();
+  return {
+    mesh: im,
+    set(i, matrix) { im.setMatrixAt(i, _M.multiplyMatrices(matrix, S)); },
+    commit() { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); },
+  };
+}
