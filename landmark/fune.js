@@ -68,3 +68,19 @@ export function createFune({ height = null } = {}) {
   if (height) root.scale.setScalar(height / FUNE_HEIGHT);
   return root;
 }
+
+// たくさんのボートをまとめて描く（InstancedMesh 1 つ・何個でも描画 1 回）
+//   set(i, matrix) で i 個目を置き（matrix はボートの原点の置き場所。height の拡大はこちらで掛ける）、置き終わったら commit()
+//   毎フレーム動かしてもよい（DynamicDrawUsage。commit() で全部を囲む球を計算し直すので、画面の外なら描かない）
+export function createFuneInstances(count, { height = null, castShadow = false } = {}) {
+  const im = new THREE.InstancedMesh(funeGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), count);
+  im.name = '折り紙のボート'; im.castShadow = castShadow; im.receiveShadow = false;
+  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const k = height ? height / FUNE_HEIGHT : 1;
+  const S = new THREE.Matrix4().makeScale(k, k, k), _M = new THREE.Matrix4();
+  return {
+    mesh: im,
+    set(i, matrix) { im.setMatrixAt(i, _M.multiplyMatrices(matrix, S)); },
+    commit() { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); },
+  };
+}
