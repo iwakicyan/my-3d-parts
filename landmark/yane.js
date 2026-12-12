@@ -40,6 +40,8 @@ export const YANE_BEAM_ANGLE = Math.atan2(0.47885, 0.8779);
 // 支柱の地面での位置（当たり判定などに。屋根の原点から見た x, z）と太さ
 export const YANE_POSTS = [[-2.3375, 1.275], [2.3375, -1.275]];
 export const YANE_POST_SIZE = 0.1;
+// 支柱の下の端の高さ（地面＝0 より下。支柱 2 の行列の高さ 0.65736 − 全長 3.5 の半分）
+export const YANE_POST_BOTTOM = 0.65736 - 1.75;
 
 // パステルカラーをでたらめに 1 つ選ぶ（'#rrggbb'）。作業台で塗った水色 #93d1f0（彩度 0.75・明るさ 0.76）くらいの濃さ
 export function randomPastel(rand = Math.random) {

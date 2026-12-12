@@ -54,7 +54,7 @@ Three.js 3Dパーツライブラリ
 ## landmark（建造物）
 
 - `bench.js` — ベンチ・`createBench({height})`・茶の直方体（3×1×1）の台の上に、上の面をすぼめた薄い座面（明るい色）を左（-x）寄りに載せる・作業台で確定した配置（`BENCH_LAYOUT`。パーツごとの 4x4 行列・色・動かした頂点）をジオメトリに焼き込み、頂点の色の 1 メッシュにまとめる・輪郭線なし・原点=底面の中心・+z が正面・長い辺が x・height で全体の高さ[m]（モデル単位の大きさ `BENCH_BOUNDS`、高さ `BENCH_HEIGHT`≒1.054）・`userData.footprint` 付き・`createBenchInstances(count, {height, castShadow})` でたくさんのベンチをまとめて描く（InstancedMesh 1 つ・何個でも描画 1 回。`set(i, matrix)` で 1 個ずつ置いて `commit()`。当たり判定は使う側で置く）（形は workspace/bench.html と同じ）
-- `yane.js` — 簡素な屋根・`createYane({boardColor})`・5.5×3 の板を対角線の梁 1 本で支え、梁の下に支柱 2 本（全長 3.5。下の 1.09 は地面に埋まる）と斜めの支え木 2 本・板は梁の上で山折りになり、梁のない 2 つの角が下がる・下がった角に金色の直角二等辺三角形のカバーとローポリのしずく・板の上の面と側面は boardColor（渡さなければ `randomPastel()` でパステルカラーをでたらめに選ぶ。選んだ色は `userData.boardColor`）、裏面は黒・作業台で確定した配置（`YANE_LAYOUT`。パーツごとの 4x4 行列・色・形）をジオメトリに焼き込み、頂点の色の 1 メッシュにまとめる・輪郭線なし・原点=地面の中心・単位は m・支柱の位置 `YANE_POSTS`（太さ `YANE_POST_SIZE`）・梁の向き `YANE_BEAM_ANGLE`（rotation.y から引くと梁がローカル X と平行）（形は workspace/yane.html と同じ）
+- `yane.js` — 簡素な屋根・`createYane({boardColor})`・5.5×3 の板を対角線の梁 1 本で支え、梁の下に支柱 2 本（全長 3.5。下の 1.09 は地面に埋まる）と斜めの支え木 2 本・板は梁の上で山折りになり、梁のない 2 つの角が下がる・下がった角に金色の直角二等辺三角形のカバーとローポリのしずく・板の上の面と側面は boardColor（渡さなければ `randomPastel()` でパステルカラーをでたらめに選ぶ。選んだ色は `userData.boardColor`）、裏面は黒・作業台で確定した配置（`YANE_LAYOUT`。パーツごとの 4x4 行列・色・形）をジオメトリに焼き込み、頂点の色の 1 メッシュにまとめる・輪郭線なし・原点=地面の中心・単位は m・支柱の位置 `YANE_POSTS`（太さ `YANE_POST_SIZE`、下の端の高さ `YANE_POST_BOTTOM`≒−1.09）・梁の向き `YANE_BEAM_ANGLE`（rotation.y から引くと梁がローカル X と平行）（形は workspace/yane.html と同じ）
 - `TORCH.js` — 惑星 coccolith ランドマーク #01・三角錐クリップ構造・発光あり・`createTORCH()`
 - `lowpoly_torii01.js` — 鳥居・ローポリ・`createTorii()`
 - `lowpoly_lighthouse01.js` — 灯台・ローポリ・`createLighthouse()`
