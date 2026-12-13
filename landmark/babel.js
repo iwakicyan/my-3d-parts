@@ -15,7 +15,7 @@ const BABEL={
   SINK:20,        // 土台の壁を地面の下へ伸ばす量（星の丸みと、山C の頂上の縁（半径 70m）から 1 段下がる分で縁が浮かないように）
   SEG:18,         // 1 周の分割数
   ARCH:{w:2.0,h:4.6,gap:4.8,minBand:7.5,lift:0.08},   // アーチの窓（幅・高さ・間隔・これより低い壁には付けない・壁から浮かせる量）
-  DOOR:{w:4.0,h:6.5,lift:0.1,under:1.0},              // 入り口のアーチ（幅・地面からの高さ・壁から浮かせる量・地面の下へ伸ばす量）
+  DOOR:{w:4.0,h:6.5,lift:0.1,under:1.0,div:4},        // 入り口のアーチ（幅・地面からの高さ・壁から浮かせる量・地面の下へ伸ばす量・上の半円の分割数）
   COLOR:{wall:0x6b6964,ramp:0xb59d76,arch:0x2e2622,door:0x000000,roof:0xb99f78,line:0x2a2d33},
 };
 
@@ -124,43 +124,58 @@ export function createBabel({groundY=()=>0}={}){
     return p;
   };
 
-  // 入り口のアーチ（中はまだ無い。黒い板だけ）: 土台の根元の、地面に接する所の東西南北 4 か所
+  // 入り口のアーチ（黒い板。中の部屋は coccolith 側の src/interiors/babel.js）: 土台の根元の、地面に接する所の東西南北 4 か所
   //   下端はその所の地面の高さ（groundY）に合わせ、地面の下へ under だけ伸ばす（地面の坂で すき間が出ないように）
   //   ローカルの向き: +Z = 北、−Z = 南、+X = 西（lon+）、−X = 東（lon−）
-  //   長方形の上に三角屋根の形（窓と同じ）。板の角（継ぎ目）にかかっても沿うように、角の所で縦に切って折る
+  //   長方形の上に半円のアーチ（半円は div 個の直線に分ける。4 なら頂点は 45° ごと）。板の角（継ぎ目）にかかっても沿うように、角の所で縦に切って折る
+  //   入り口ごとに別のメッシュにする（近づくと輪郭を光らせるため）。userData.entrances[i].shape(pad, lift) で、
+  //   同じ形を pad だけ大きくして壁から lift 浮かせた三角形（BufferGeometry）と輪郭の点の列（光る輪郭用）を作れる
   const D=B.DOOR, doors=[];
   {
-    const geos=[], rr=D.w/2, hRect=D.h-rr, r=B.RBASE;
-    const topY=x=>hRect+rr*(1-Math.abs(x)/rr);
-    for(const [name,phi] of [['西',0],['北',Math.PI/2],['東',Math.PI],['南',Math.PI*1.5]]){
-      const c=onBase(phi,0,0);
-      const gy=groundY(c.x,c.z);
-      // 横の切れ目: 両端・真ん中（屋根のとがり）・板の角
-      const xs=[-rr,0,rr];
+    const r=B.RBASE;
+    // phi の向き・地面の高さ gy の入り口の形
+    const shape=(phi,gy,pad,lift)=>{
+      const rr=D.w/2+pad, hRect=D.h-D.w/2;
+      // 上の半円の頂点（x は左から右へ）。topY(x) はその折れ線の高さ
+      const arcPts=Array.from({length:D.div+1},(_,k)=>{const a=Math.PI*(1-k/D.div);return [rr*Math.cos(a),hRect+rr*Math.sin(a)];});
+      const topY=x=>{
+        for(let k=0;k<D.div;k++){
+          const [xa,ya]=arcPts[k],[xb,yb]=arcPts[k+1];
+          if(x<=xb+1e-9)return ya+(yb-ya)*Math.max(0,Math.min(1,(x-xa)/(xb-xa)));
+        }
+        return arcPts[D.div][1];
+      };
+      // 横の切れ目: 半円の頂点・板の角
+      const xs=arcPts.map(p=>p[0]);
       for(let i=-B.SEG;i<=2*B.SEG;i++){const x=(TAU*i/B.SEG-phi)*r; if(Math.abs(x)<rr)xs.push(x);}
       xs.sort((u,v)=>u-v);
-      const pos=[];
-      const v=(x,y)=>onBase(phi+x/r,y,D.lift).toArray();
-      for(let k=0;k<xs.length-1;k++){
+      const v=(x,y)=>onBase(phi+x/r,y,lift);
+      const pos=[], loop=[v(xs[0],gy-D.under)];
+      for(let k=0;k<xs.length;k++){
+        loop.push(v(xs[k],gy+topY(xs[k])));
+        if(k===xs.length-1)break;
         const x0=xs[k],x1=xs[k+1];
         if(x1-x0<1e-6)continue;
         const p00=v(x0,gy-D.under),p10=v(x1,gy-D.under),p11=v(x1,gy+topY(x1)),p01=v(x0,gy+topY(x0));
-        pos.push(...p00,...p10,...p11, ...p00,...p11,...p01);
+        // 外向きの巻き
+        const nrm=p10.clone().sub(p00).cross(p11.clone().sub(p00));
+        if(nrm.x*p00.x+nrm.z*p00.z>=0)pos.push(...p00.toArray(),...p10.toArray(),...p11.toArray(), ...p00.toArray(),...p11.toArray(),...p01.toArray());
+        else pos.push(...p00.toArray(),...p11.toArray(),...p10.toArray(), ...p00.toArray(),...p01.toArray(),...p11.toArray());
       }
-      // 外向きに巻きをそろえる
-      const P0=new THREE.Vector3(),P1=new THREE.Vector3(),P2=new THREE.Vector3();
-      for(let t=0;t<pos.length;t+=9){
-        P0.fromArray(pos,t);P1.fromArray(pos,t+3);P2.fromArray(pos,t+6);
-        const nrm=P1.clone().sub(P0).cross(P2.clone().sub(P0));
-        if(nrm.x*P0.x+nrm.z*P0.z<0)for(let k=0;k<3;k++){const tmp=pos[t+3+k];pos[t+3+k]=pos[t+6+k];pos[t+6+k]=tmp;}
-      }
+      loop.push(v(xs[xs.length-1],gy-D.under));
       const g=new THREE.BufferGeometry();
       g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
       g.computeVertexNormals();
-      geos.push(g);
-      doors.push({name,pos:onBase(phi,gy,0),normal:new THREE.Vector3(Math.cos(phi),0,Math.sin(phi))});
+      return {geo:g,loop};
+    };
+    const doorMat=mat(B.COLOR.door);
+    for(const [name,phi] of [['西',0],['北',Math.PI/2],['東',Math.PI],['南',Math.PI*1.5]]){
+      const c=onBase(phi,0,0);
+      const gy=groundY(c.x,c.z);
+      const mesh=add(shape(phi,gy,0,D.lift).geo,doorMat,`入り口（${name}）`,false);
+      doors.push({name,mesh,pos:onBase(phi,gy,0),normal:new THREE.Vector3(Math.cos(phi),0,Math.sin(phi)),
+        shape:(pad,lift)=>shape(phi,gy,pad,lift)});
     }
-    add(mergeGeometries(geos),mat(B.COLOR.door),'入り口',false);
   }
 
   // アーチの窓: らせんの壁の帯（下端〜上端）の真ん中に、間隔 gap で並べる。帯が低いところには付けない
@@ -198,6 +213,7 @@ export function createBabel({groundY=()=>0}={}){
 
   group.userData.footprint={halfW:B.RBASE,halfD:B.RBASE,radius:B.RBASE};   // 当たり判定用（土台の円）
   group.userData.height=Htop;
-  group.userData.entrances=doors;   // 入り口（ローカルの、地面の高さでの真ん中の位置と外向き。中を作るとき用）
+  group.userData.entrances=doors;   // 入り口 { name: 方角, mesh: 黒い板, pos: ローカルの地面の高さでの真ん中, normal: 外向き, shape: 光る輪郭用の形 }
+  group.userData.doorLift=D.lift;
   return group;
 }
