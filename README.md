@@ -38,6 +38,7 @@ Three.js 3Dパーツライブラリ
 - `2dgrass.js` — 板ポリ草の房・`create2DGrass()` / `create2DGrassField(positions)`（InstancedMesh）・山1つ/2つ/3つの板3枚を10°ずつ傾けて束ねる・原点=根元の中心・下部は地面にめり込ませて使う・テクスチャはPNGをdata URIで内蔵（形は workspace/2dgrass.html と同じ）
 - `2dgrass2.js` — 板ポリ草の房その2・`create2DGrass2()` / `create2DGrass2Field(positions)`（InstancedMesh）・手描きラフの板3枚（ずんぐり四角形1.5倍・V字1.2倍・縦長）を角度をつけて束ねる・原点=根元の中心・下端は地面にめり込ませて使う・テクスチャはPNGをdata URIで内蔵（形は workspace/2dgrass2.html と同じ）
 - `DeadTree01.jsx` — 枯れ木・`createDeadTree(scale)`
+- `tree1.js` — 木１（ローポリの広葉樹）・`createTree1()`・六角柱の幹（茶 #9d7253）と、頂点を動かして崩した二十面体の葉 3 段（緑 3 色）の 4 メッシュ・flatShading・高さ 3.2 ほど・作業台の配置と葉の頂点を `TREE1_LAYOUT` に焼き込み・原点=幹の根もとの真ん中（もとは 2026-05-12 に消した lowpoly_BLTree01.jsx。形は workspace/tree1.html と同じ）
 - `GLeaf01.jsx` — 葉・`createGLeaf(scale, color)`
 - `field01.jsx` — 草地フィールド・`createField01()`
 - `EB_v87.jsx` — EB_v87・`createEB_v87()`
@@ -109,3 +110,4 @@ Three.js 3Dパーツライブラリ
 - `gondola.html` — gondola の作業台・editor.html に顔のある雲生き物 `createKummo()` を1体、真ん中に置き、頭のてっぺんに木の芽（sprout：緑の6角柱の茎1本と、つぶした20面体の葉2枚をV字に開いたもの。各パーツの原点は根元）を生やしたもの（新しいオブジェのたたき台）・芽は保存した配置を読み込んだあとの kummo の高さに合わせて載せ直す・.jsx は http.server が JavaScript として返さないので fetch して blob の URL から import する
 - `gondeer.html` — gondeer の作業台・editor.html に `createGondola()` を真ん中に置き、木の芽を外して、頭の x のプラス側とマイナス側に半円のティアラ（帯1つ＋とげ5本を1グループ。左右のグループは鏡写しの相手どうし）を正面どうし向かい合わせに載せたもの・頭のてっぺんを見るカメラで 0.8 まで寄れる・gondola.js が import する kummo.jsx は blob の URL に差し替えて読み込む
 - `aominoumiushi.html` — アオミノウミウシの作業台・editor.html（複製・削除つき）に parts/aominoumiushi.js の配置（`AOMINOUMIUSHI_LAYOUT`）と microraptor.js の形でパーツごとに置いたもの（もとはミクロラプトルを置いて組み替えた）・▶ 羽ばたく（Space）で脚の羽を付け根を通る z 軸まわりにゆっくり振って上下にパタパタ往復させる（1 秒に 0.35 回・振れ幅 25°。#1・#2 の組と #3・#4 の組を交互に、左右は鏡写し。腕は同じ側の #3・#4 と同じ付け根で一緒に振る）・保存は部品にする前と別の名前（`:v2`）
+- `tree1.html` — 木１の作業台・editor.html に `createTree1()`（parts/tree1.js）を原点に置いたもの
