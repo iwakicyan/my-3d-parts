@@ -26,7 +26,7 @@ export const KAMIHIKOUKI_COLORS = [
 ];
 export const KAMIHIKOUKI_UNDER = '#ffffff';
 export const KAMIHIKOUKI_LENGTH = 2.4;   // モデル単位の全長
-export const KAMIHIKOUKI_GLOW = 0.1;     // 自発光（色に対する割合）
+export const KAMIHIKOUKI_GLOW = 0.25;     // 自発光（色に対する割合）
 
 // 三角形 1 枚（3 点）を、頂点の色つき・平らな法線のジオメトリに
 function tri(a, b, c, color) {
