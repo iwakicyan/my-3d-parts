@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 //  折り紙のカブトムシ（workspace/kabuto.html で組み、workspace/kabutomushi.html で色違いを作ったもの）
 //    体（鉢・前後の折り返し・前の三角・鍬形 2 枚・目の球 2 つ）と、三角錐の脚 6 本
 //    作業台で確定した配置（KABUTOMUSHI_LAYOUT。パーツごとの形・位置・回転・拡大縮小）を焼き込む。輪郭線なし
-//    色は 3 種類（KABUTOMUSHI_COLORS。青・オレンジ・緑）。自発光は色の KABUTOMUSHI_GLOW（3 割）
+//    色は 3 種類（KABUTOMUSHI_COLORS。青・オレンジ・緑）。自発光は色の KABUTOMUSHI_GLOW（1 割）
 //    原点=いちばん下の真ん中・+z が正面（鍬形の向き）・height で全体の高さ[m]（モデル単位の高さ KABUTOMUSHI_HEIGHT）
 //  動き（createKabutomushiPoser）：作業台の 🐾 歩くと同じ
 //    交互三脚歩行：右1・左2・右3 と 左1・右2・左3 が半周期ずれて、脚の真ん中を通る縦の軸まわりに前後へ振り、前へ出すときだけ持ち上げる
@@ -114,7 +114,7 @@ const placeMatrix = height => new THREE.Matrix4().makeScale(height / KABUTOMUSHI
   .multiply(new THREE.Matrix4().makeTranslation(OFFSET.x, OFFSET.y, OFFSET.z));
 
 // 自発光（色に対する割合）。頂点の色 × インスタンスの色に合わせて光らせる（カニと同じやり方）
-export const KABUTOMUSHI_GLOW = 0.3;
+export const KABUTOMUSHI_GLOW = 0.1;
 let _mat = null;
 const sharedMat = () => {
   if (_mat) return _mat;
