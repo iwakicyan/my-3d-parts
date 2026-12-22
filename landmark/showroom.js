@@ -311,9 +311,9 @@ export const SHOWROOM_PARTITIONS = ['none', 'low'];   // 玄関の仕切り：�
 //   createShowroomShell が作って userData.panel に入れる。押すのは使う側：レイが当たったメッシュを panel.userData.press(mesh) に渡すと
 //   { key: 'wall' | 'floor' | 'warm' | 'bright' | 'tidy', dir: 1 | -1 } が返る（壁・床は色を選ぶパネルを出すのも使う側）。表示は panel.userData.setState({ wall, floor, warm, bright, tidy })
 export const SHOWROOM_PANEL = { x: DOOR.x + DOOR.w / 2 + 0.26, y: 0.85, s: 1.5 };   // s：パネルの倍率（中の寸法は 1 倍で書いてある）
-// 壁・床の色のプリセット：10 スタイルの壁の色・床の色を全部集めたもの（スタイルの順）
-export const SHOWROOM_WALL_COLORS = [...new Set(SHOWROOM_STYLES.map(s => s.wall))];
-export const SHOWROOM_FLOOR_COLORS = [...new Set(SHOWROOM_STYLES.map(s => s.floor))];
+// 壁・床の色のプリセット：10 スタイルの壁の色・床の色を全部集めたもの（スタイルの順）に、前から選べた色を足したもの（減らさない）
+export const SHOWROOM_WALL_COLORS = [...new Set([...SHOWROOM_STYLES.map(s => s.wall), '#f3f2ee', '#ece5d3', '#e6d6c3', '#d7e3dd', '#cfdbe6', '#efd3cb', '#6b7b8c', '#3c4250'])];
+export const SHOWROOM_FLOOR_COLORS = [...new Set([...SHOWROOM_STYLES.map(s => s.floor), '#c9c7c1', '#e0cfae', '#b88a5e', '#8a6242', '#6d5a4a', '#9aa0a3', '#b9b982'])];
 // 明かり：5 段。真ん中（2）がふだん。warm は光の色（青白い → 電球色）、bright は明るさの倍率
 export const SHOWROOM_LIGHT = { warm: ['#cfe0ff', '#e9f0ff', '#fff8f0', '#ffe2b8', '#ffc98a'], bright: [0.45, 0.7, 1, 1.3, 1.6] };
 // 文字だけのキャンバス（背景は透明）。色を変えたら draw し直す
