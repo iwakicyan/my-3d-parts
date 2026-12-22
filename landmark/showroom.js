@@ -531,14 +531,15 @@ const PLATE_GLYPHS = {
   'リ': [[[0.28, 0.14], [0.28, 0.62]], [[0.72, 0.08], [0.72, 0.64], [0.44, 0.94]]],
   'ヌ': [[[0.18, 0.18], [0.82, 0.18], [0.2, 0.9]], [[0.36, 0.5], [0.84, 0.86]]],
 };
-// 表札：外から見て出入口の右わきの外壁に貼る（出入口の壁の外の面）。枠のない明るい板に、棒の字（PLATE_GLYPHS）。text は 1 文字（棟の名前）
+// 表札：外から見て出入口の右わきの外壁に貼る（出入口の壁の外の面）。枠のない濃いグレーの板に、白い棒の字（PLATE_GLYPHS）。text は 1 文字（棟の名前）
 export function createShowroomNameplate(text) {
-  const w = 0.17, h = 0.24, d = 0.012;
+  const PLATE_BG = '#3a3d44';   // 板は濃いグレー、字は白
+  const w = 0.34, h = 0.48, d = 0.02;
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = Math.round(128 * h / w);
   const cx = cv.getContext('2d');
-  cx.fillStyle = '#f1ece0'; cx.fillRect(0, 0, cv.width, cv.height);
+  cx.fillStyle = PLATE_BG; cx.fillRect(0, 0, cv.width, cv.height);
   const s = cv.width * 0.72, ox = (cv.width - s) / 2, oy = (cv.height - s) / 2;
-  cx.strokeStyle = '#2b2d33'; cx.lineWidth = s * 0.11; cx.lineCap = 'square'; cx.lineJoin = 'miter';
+  cx.strokeStyle = '#f4f2ec'; cx.lineWidth = s * 0.11; cx.lineCap = 'square'; cx.lineJoin = 'miter';
   for (const stroke of PLATE_GLYPHS[text] || []) {
     cx.beginPath();
     stroke.forEach(([x, y], i) => (i ? cx.lineTo : cx.moveTo).call(cx, ox + x * s, oy + y * s));
@@ -546,7 +547,7 @@ export function createShowroomNameplate(text) {
   }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const plate = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(0, 0, d / 2), [
-    ...Array(4).fill(new THREE.MeshLambertMaterial({ color: '#f1ece0' })), new THREE.MeshLambertMaterial({ map: tex }), new THREE.MeshLambertMaterial({ color: '#f1ece0' }),
+    ...Array(4).fill(new THREE.MeshLambertMaterial({ color: PLATE_BG })), new THREE.MeshLambertMaterial({ map: tex }), new THREE.MeshLambertMaterial({ color: PLATE_BG }),
   ]);
   plate.name = '表札';
   plate.position.set(DOOR.x + DOOR.w / 2 + 0.3, 1.5, O + T);
