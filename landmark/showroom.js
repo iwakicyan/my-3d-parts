@@ -304,69 +304,82 @@ const entryEdge = (h, t) => mergeGeometries([
 ]);
 export const SHOWROOM_PARTITIONS = ['none', 'low'];   // 玄関の仕切り：なし／腰の高さの壁
 
-// ── スイッチパネル：入ってすぐ左（出入口の壁の内側、出入口の左わき）。壁の色・床の色・明かりの暖かさ・明るさ・片づけ
+// ── スイッチパネル：出入口の右わき（出入口の壁の内側。入ってきた人から見て右うしろ）。壁の色・床の色・明かりの暖かさ・明るさ・片づけ
+//   左に壁（長方形）と床（台形）のスイッチを上下に並べ、スイッチそのものをいまの色で塗る。右に暖かさ・明るさ（上下で上げ下げ）・片づけ
 //   createShowroomShell が作って userData.panel に入れる。押すのは使う側：レイが当たったメッシュを panel.userData.press(mesh) に渡すと
-//   { key: 'wall' | 'floor' | 'warm' | 'bright' | 'tidy', dir: 1 | -1 } が返る。表示は panel.userData.setState({ wall, floor, warm, bright, tidy })
-export const SHOWROOM_PANEL = { x: DOOR.x - DOOR.w / 2 - 0.3, y: 1.15 };
+//   { key: 'wall' | 'floor' | 'warm' | 'bright' | 'tidy', dir: 1 | -1 } が返る（壁・床は色を選ぶパネルを出すのも使う側）。表示は panel.userData.setState({ wall, floor, warm, bright, tidy })
+export const SHOWROOM_PANEL = { x: DOOR.x + DOOR.w / 2 + 0.32, y: 1.15 };
 export const SHOWROOM_WALL_COLORS = ['#f3f2ee', '#ece5d3', '#e6d6c3', '#d7e3dd', '#cfdbe6', '#efd3cb', '#6b7b8c', '#3c4250'];
 export const SHOWROOM_FLOOR_COLORS = ['#c9c7c1', '#e0cfae', '#b88a5e', '#8a6242', '#6d5a4a', '#9aa0a3', '#b9b982'];
 // 明かり：5 段。真ん中（2）がふだん。warm は光の色（青白い → 電球色）、bright は明るさの倍率
 export const SHOWROOM_LIGHT = { warm: ['#cfe0ff', '#e9f0ff', '#fff8f0', '#ffe2b8', '#ffc98a'], bright: [0.45, 0.7, 1, 1.3, 1.6] };
+// 文字だけのキャンバス（背景は透明）。色を変えたら draw し直す
+function textPlane(w, h, px = 128) {
+  const cv = document.createElement('canvas'); cv.width = px; cv.height = Math.round(px * h / w);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  m.userData.draw = (items, color, size) => {
+    const cx = cv.getContext('2d'); cx.clearRect(0, 0, cv.width, cv.height);
+    cx.fillStyle = color; cx.font = `bold ${size}px sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    items.forEach(([t, x]) => cx.fillText(t, x * cv.width, cv.height / 2));
+    tex.needsUpdate = true;
+  };
+  return m;
+}
 function createShowroomPanel() {
   const g = new THREE.Group();
   g.name = 'スイッチパネル';
   const lam = c => new THREE.MeshLambertMaterial({ color: c });
-  const W = 0.44, Hp = 0.2, kw = 0.066, kh = 0.1, gap = 0.083;
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(W, Hp, 0.012).translate(0, 0, 0.006), lam('#f7f6f2'));
-  g.add(plate);
-  // 文字（キャンバス）
-  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 48;
-  const cx = cv.getContext('2d');
-  cx.fillStyle = '#f7f6f2'; cx.fillRect(0, 0, 512, 48);
-  cx.fillStyle = '#6b6b6b'; cx.font = 'bold 22px sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-  const LABELS = ['壁', '床', '暖かさ', '明るさ', '片づけ'];
-  LABELS.forEach((t, i) => cx.fillText(t, 256 + (i - 2) * gap / W * 512, 24));
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  const label = new THREE.Mesh(new THREE.PlaneGeometry(W, W * 48 / 512), new THREE.MeshBasicMaterial({ map: tex }));
-  label.position.set(0, -Hp / 2 + 0.026, 0.0125);
-  g.add(label);
-  const keys = [], dots = {}, chips = {};
-  const key = (x, y, h, info, c = '#ffffff') => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(kw, h, 0.014).translate(0, 0, 0.007), lam(c));
+  const W = 0.48, Hp = 0.2, D = 0.014;
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(W, Hp, 0.012).translate(0, 0, 0.006), lam('#f7f6f2')));
+  const keys = [], dots = {}, faces = {};
+  const addKey = (geo, x, y, info, c = '#ffffff') => {
+    const m = new THREE.Mesh(geo, lam(c));
     m.position.set(x, y, 0.012); m.userData.panel = info; m.name = 'スイッチ';
     g.add(m); keys.push(m); return m;
   };
-  const ky = 0.012;
-  ['wall', 'floor', 'warm', 'bright', 'tidy'].forEach((k, i) => {
-    const x = (i - 2) * gap;
-    if (k === 'warm' || k === 'bright') {   // 上半分で上げる・下半分で下げる
-      key(x, ky + kh / 4 + 0.001, kh / 2 - 0.002, { key: k, dir: 1 });
-      key(x, ky - kh / 4 - 0.001, kh / 2 - 0.002, { key: k, dir: -1 });
-      // ▲▼ の印
-      for (const d of [1, -1]) {
-        const t = new THREE.Mesh(new THREE.CircleGeometry(0.009, 3).rotateZ(d > 0 ? Math.PI / 2 : -Math.PI / 2), lam('#9a9a9a'));
-        t.position.set(x, ky + d * kh / 4, 0.0265); g.add(t);
-      }
-      dots[k] = [0, 1, 2, 3, 4].map(j => {
-        const m = new THREE.Mesh(new THREE.CircleGeometry(0.0055, 8), new THREE.MeshBasicMaterial({ color: '#d8d6d0' }));
-        m.position.set(x + (j - 2) * 0.013, ky + kh / 2 + 0.014, 0.0125); g.add(m); return m;
-      });
-    } else {
-      key(x, ky, kh, { key: k, dir: 1 });
-      const m = new THREE.Mesh(new THREE.BoxGeometry(kw * 0.7, 0.014, 0.004), new THREE.MeshBasicMaterial({ color: '#d8d6d0' }));
-      m.position.set(x, ky + kh / 2 + 0.014, 0.014); g.add(m); chips[k] = m;
+  // 左：壁（長方形）と床（台形）。絵のとおり、床は下が広い
+  const LX = -0.13, ww = 0.15, wh = 0.08, wy = 0.033;
+  faces.wall = addKey(new THREE.BoxGeometry(ww, wh, D).translate(0, 0, D / 2), LX, wy, { key: 'wall', dir: 1 });
+  const ft = ww * 0.84, fb = ww * 1.24, fh = 0.07, fy = wy - wh / 2 - 0.008 - fh;
+  const tr = new THREE.Shape([[-fb / 2, 0], [fb / 2, 0], [ft / 2, fh], [-ft / 2, fh]].map(p => new THREE.Vector2(...p)));
+  faces.floor = addKey(new THREE.ExtrudeGeometry(tr, { depth: D, bevelEnabled: false }), LX, fy, { key: 'floor', dir: 1 });
+  const wallText = textPlane(ww, wh), floorText = textPlane(fb, fh);
+  wallText.position.set(LX, wy, 0.012 + D + 0.0005); floorText.position.set(LX, fy + fh / 2, 0.012 + D + 0.0005);
+  g.add(wallText, floorText);
+  // 右：暖かさ・明るさ・片づけ
+  const kw = 0.06, kh = 0.1, ky = 0.012, RX = [0.035, 0.11, 0.185];
+  const offDot = '#d8d6d0';
+  ['warm', 'bright'].forEach((k, i) => {
+    const x = RX[i];
+    for (const d of [1, -1]) {   // 上半分で上げる・下半分で下げる
+      addKey(new THREE.BoxGeometry(kw, kh / 2 - 0.002, D).translate(0, 0, D / 2), x, ky + d * (kh / 4 + 0.001), { key: k, dir: d });
+      const t = new THREE.Mesh(new THREE.CircleGeometry(0.009, 3).rotateZ(d * Math.PI / 2), lam('#9a9a9a'));
+      t.position.set(x, ky + d * kh / 4, 0.012 + D + 0.0005); g.add(t);
     }
+    dots[k] = [0, 1, 2, 3, 4].map(j => {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(0.0055, 8), new THREE.MeshBasicMaterial({ color: offDot }));
+      m.position.set(x + (j - 2) * 0.012, ky + kh / 2 + 0.014, 0.0125); g.add(m); return m;
+    });
   });
+  addKey(new THREE.BoxGeometry(kw, kh, D).translate(0, 0, D / 2), RX[2], ky, { key: 'tidy', dir: 1 });
+  const lamp = new THREE.Mesh(new THREE.BoxGeometry(kw * 0.7, 0.012, 0.004), new THREE.MeshBasicMaterial({ color: offDot }));
+  lamp.position.set(RX[2], ky + kh / 2 + 0.014, 0.014); g.add(lamp);
+  const label = textPlane(W, 0.03, 512);
+  label.position.set(0, -Hp / 2 + 0.02, 0.0125);
+  label.userData.draw(['暖かさ', '明るさ', '片づけ'].map((t, i) => [t, 0.5 + RX[i] / W]), '#6b6b6b', 30);
+  g.add(label);
   g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+  const ink = c => new THREE.Color(c).getHSL({}).l > 0.55 ? '#4a4a4a' : '#f4f2ec';   // 明るい色なら濃い字
   const u = g.userData;
   u.keys = keys;
   u.press = m => (m && m.userData.panel) || null;
-  u.setState = ({ wall, floor, warm = 2, bright = 2, tidy = false } = {}) => {
-    if (wall) chips.wall.material.color.set(wall);
-    if (floor) chips.floor.material.color.set(floor);
-    chips.tidy.material.color.set(tidy ? '#7fd07a' : '#d8d6d0');
-    dots.warm.forEach((d, j) => d.material.color.set(j <= warm ? SHOWROOM_LIGHT.warm[j] : '#d8d6d0'));
-    dots.bright.forEach((d, j) => d.material.color.set(j <= bright ? '#ffd36a' : '#d8d6d0'));
+  u.setState = ({ wall = '#f3f2ee', floor = '#c9c7c1', warm = 2, bright = 2, tidy = false } = {}) => {
+    faces.wall.material.color.set(wall); faces.floor.material.color.set(floor);
+    wallText.userData.draw([['壁', 0.5]], ink(wall), 40); floorText.userData.draw([['床', 0.5]], ink(floor), 34);
+    lamp.material.color.set(tidy ? '#7fd07a' : offDot);
+    dots.warm.forEach((d, j) => d.material.color.set(j <= warm ? SHOWROOM_LIGHT.warm[j] : offDot));
+    dots.bright.forEach((d, j) => d.material.color.set(j <= bright ? '#ffd36a' : offDot));
   };
   u.setState();
   g.position.set(SHOWROOM_PANEL.x, SHOWROOM_PANEL.y, O);

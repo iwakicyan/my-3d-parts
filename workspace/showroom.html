@@ -1339,7 +1339,7 @@ function setRoomColor(c){
   $('wall-color').value=roomColor.wall; $('floor-color').value=roomColor.floor; $('entry-color').value=roomColor.entry;
   syncPanel();
 }
-// ── スイッチパネル（入ってすぐ左の壁）：壁・床はスタイルの色 → 用意した色の順に回す。暖かさ・明るさは 5 段（真ん中がふだん）
+// ── スイッチパネル（出入口の右わき）：壁・床は押すと色を選ぶパネルが出る。暖かさ・明るさは 5 段（真ん中がふだん）
 const light={warm:2,bright:2};
 function applyLight(){
   const c=new THREE.Color(SHOWROOM_LIGHT.warm[light.warm]), k=SHOWROOM_LIGHT.bright[light.bright];
@@ -1349,13 +1349,36 @@ function applyLight(){
   syncPanel();
 }
 function syncPanel(){ if(shell) shell.userData.panel.userData.setState({wall:roomColor.wall,floor:roomColor.floor,warm:light.warm,bright:light.bright,tidy}); }
-function cycleColor(key,list){
+// 壁・床のスイッチを押すと、押した所に色を選ぶパネルを出す（スタイルの色＋用意した色＋好きな色）。外をクリックか Esc で閉じる
+const swatchBox=document.createElement('div');
+swatchBox.style.cssText='position:fixed;z-index:50;display:none;background:#fff;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.25);padding:8px;font:12px sans-serif;color:#555';
+document.body.appendChild(swatchBox);
+const closeSwatches=()=>{swatchBox.style.display='none';};
+function openSwatches(key,list,x,y){
   const own=key==='wall'?showroomStyle(styleId).wall:showroomStyle(styleId).floor;
   const all=[own,...list.filter(c=>c.toLowerCase()!==own.toLowerCase())];
-  const i=all.findIndex(c=>c.toLowerCase()===roomColor[key].toLowerCase());
-  setRoomColor({[key]:all[(i+1)%all.length]});
-  if(sharedColor)sharedColor={...roomColor};
+  const pick=c=>{setRoomColor({[key]:c});if(sharedColor)sharedColor={...roomColor};show();};
+  const show=()=>{
+    swatchBox.innerHTML=`<div style="margin:0 2px 6px;font-weight:bold">${key==='wall'?'壁':'床'}の色</div>`;
+    const row=document.createElement('div'); row.style.cssText='display:grid;grid-template-columns:repeat(4,28px);gap:6px';
+    all.forEach((c,i)=>{
+      const b=document.createElement('button'); const on=c.toLowerCase()===roomColor[key].toLowerCase();
+      b.title=i?c:c+'（この部屋のもとの色）';
+      b.style.cssText=`width:28px;height:28px;border-radius:6px;cursor:pointer;background:${c};border:${on?'3px solid #3a7bd5':'1px solid #ccc'}`;
+      b.addEventListener('click',()=>pick(c)); row.appendChild(b);
+    });
+    const any=document.createElement('input'); any.type='color'; any.value=roomColor[key]; any.title='好きな色';
+    any.style.cssText='width:28px;height:28px;padding:0;border:1px solid #ccc;border-radius:6px;cursor:pointer';
+    any.addEventListener('input',()=>{setRoomColor({[key]:any.value});if(sharedColor)sharedColor={...roomColor};});
+    row.appendChild(any); swatchBox.appendChild(row);
+  };
+  show();
+  swatchBox.style.display='block';
+  const r=swatchBox.getBoundingClientRect();
+  swatchBox.style.left=Math.min(x+12,innerWidth-r.width-8)+'px'; swatchBox.style.top=Math.min(y+12,innerHeight-r.height-8)+'px';
 }
+window.addEventListener('mousedown',e=>{if(swatchBox.style.display!=='none'&&!swatchBox.contains(e.target))closeSwatches();},true);
+window.addEventListener('keydown',e=>{if(e.key==='Escape')closeSwatches();});
 function panelHit(x,y){
   if(!shell||!shell.userData.panel.visible)return null;
   castAt(x,y);
@@ -1369,8 +1392,8 @@ hoverHook=(x,y)=>!!panelHit(x,y);
 clickHook=(x,y)=>{
   const p=panelHit(x,y);
   if(!p)return false;
-  if(p.key==='wall')cycleColor('wall',SHOWROOM_WALL_COLORS);
-  else if(p.key==='floor')cycleColor('floor',SHOWROOM_FLOOR_COLORS);
+  if(p.key==='wall')setTimeout(()=>openSwatches('wall',SHOWROOM_WALL_COLORS,x,y));   // 閉じる処理（mousedown）のあとで開く
+  else if(p.key==='floor')setTimeout(()=>openSwatches('floor',SHOWROOM_FLOOR_COLORS,x,y));
   else if(p.key==='tidy')$('room-tidy').click();
   else {light[p.key]=Math.max(0,Math.min(4,light[p.key]+p.dir));applyLight();}
   return true;
@@ -1379,6 +1402,7 @@ const styleColor=st=>({wall:st.wall,floor:st.floor,entry:st.entry.color});
 function setStyle(id){
   const st=showroomStyle(id);
   if(st.id===styleId)return;
+  closeSwatches();
   if(vtxMode)setVtxMode(false);
   selectParts([]); grab=null; step=null;
   if(styleId){
