@@ -8,6 +8,7 @@ import { createKagu, KAGU, kaguRandom } from '../parts/kagu.js';
 //    createShowroomShell(...)  … 部屋だけ（床・玄関の床・壁 8 枚・天井・スイッチパネル）。userData.setWallColor / setFloorColor / setEntryColor / setFloor / setPartition / setClosed / update(camera)
 //    createShowroomKagu(style) … 家具だけ（1 点 = 1 メッシュ）
 //    createShowroomNameplate(text) … 表札（外から見て出入口の右わきの外壁）
+//    createShowroomExterior({ name }) … 外観だけ（外形の箱・黒い出入口・表札）。中は createShowroom を室内として使う
 //  単位は m。原点=床の中心・+y が上・+z が正面（出入口のある側）
 //  間取り：一辺 3.88m の正方形 2 つを斜めに 1.04m ずらして重ねた形（左手前と右奥の角が欠ける）。1.5 部屋ぶん・天井 2.8m
 //    出入口（幅 1m・高さ 2m・上の角を落とした形）を入った所が玄関（SHOWROOM_ENTRY）。床の色と柄を変え、部屋との境に見切り材を敷く。玄関の右の奥まった所は部屋の続き
@@ -492,6 +493,28 @@ export function updateShowroomKagu(kagu, shell, tidy = false) {
   kagu.traverse(o => {
     if (o.userData.wall || o.userData.mess) o.visible = !(tidy && o.userData.mess) && (!o.userData.wall || shown[o.userData.wall] !== false);
   });
+}
+
+// 出入口の形（上の角を落とした五角形）。pad だけ外へ広げる。外の壁の面の上（xy 面、y=0 が床）
+export function showroomDoorPoints(pad = 0) {
+  const l = DOOR.x - DOOR.w / 2 - pad, r = DOOR.x + DOOR.w / 2 + pad, h = DOOR.h + pad, c = DOOR.cut;
+  return [[l, 0], [r, 0], [r, h - c], [r - c, h], [l + c, h], [l, h - c]].map(p => new THREE.Vector2(...p));
+}
+// 外観だけ（軽い）：外形の箱＋黒い出入口＋表札。中は室内として別に作る（createShowroom）
+//   userData.door = 黒い出入口のメッシュ（外の壁の面より少し手前、+z 向き）、userData.footprint = 外形の半分の幅
+export function createShowroomExterior({ name, color = '#f1efe9' } = {}) {
+  const g = new THREE.Group();
+  g.name = 'モデルルームの外観';
+  const body = new THREE.Mesh(planGeo(-0.1, H + T + 0.1), new THREE.MeshLambertMaterial({ color }));
+  body.name = '外壁';
+  const door = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(showroomDoorPoints())), new THREE.MeshBasicMaterial({ color: '#101014' }));
+  door.name = '出入口';
+  door.position.z = O + T + 0.01;
+  g.add(body, door);
+  if (name) g.add(createShowroomNameplate(name));
+  g.userData.door = door;
+  g.userData.footprint = { halfW: O + T, halfD: O + T };
+  return g;
 }
 
 // 表札：外から見て出入口の右わきの外壁に貼る（出入口の壁の外の面）。text は 1〜2 文字（棟の名前）
