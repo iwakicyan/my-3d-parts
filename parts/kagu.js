@@ -29,7 +29,7 @@ const _c = new THREE.Color();
 
 // 基本の形を色つきで足していき、最後に 1 つのジオメトリへまとめる
 class Kit {
-  constructor() { this.body = []; this.light = []; this.lit = false; }
+  constructor() { this.body = []; this.light = []; this.loose = []; this.lit = false; this.messy = false; }
   add(geo, color) {
     const g = geo.index ? geo.toNonIndexed() : geo;
     g.deleteAttribute('uv');
@@ -38,7 +38,7 @@ class Kit {
     _c.set(color);
     for (let i = 0; i < n; i++) { col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b; }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    (this.lit ? this.light : this.body).push(g);
+    (this.lit ? this.light : this.messy ? this.loose : this.body).push(g);
     return this;
   }
   // 回転 r=[x,y,z]（ラジアン）は形の中心まわり。傾けて（x,z）から向きを変える（y）
@@ -77,6 +77,8 @@ class Kit {
     return this;
   }
   glow(fn) { this.lit = true; fn(); this.lit = false; return this; }
+  // 片づけると隠れる分（干した服・出しっぱなしのくつなど）。本体の子のメッシュになり userData.mess が付く
+  mess(fn) { this.messy = true; fn(); this.messy = false; return this; }
 }
 
 const BOOK = ['#b5483a', '#2f5d7c', '#e0b04a', '#4f7a5b', '#ede4d3', '#7a4a6b', '#d9825b', '#31394d'];
@@ -425,9 +427,9 @@ export const KAGU = {
   clothes: { n: '脱いだ服', f(k, { cs = CLOTH, n = 4, R = 0.26, seed = 1 }) { heap(k, kaguRandom(seed), n, R, cs); } },
   socks: { n: 'くつ下', mount: 'flat', f(k, { c = WHITE, seed = 1 }) { const r = kaguRandom(seed); for (let i = 0; i < 2; i++) { const x = (i - 0.5) * 0.25, a = r() * 6; k.b(0.075, 0.025, 0.16, x, 0, 0, c, [0, a, 0]); k.b(0.075, 0.025, 0.1, x + Math.sin(a + 1.2) * 0.07, 0, Math.cos(a + 1.2) * 0.07, c, [0, a + 1.2, 0]); } } },
   laundry: { n: '洗濯かご', f(k, { c = '#dfe6ea', cs = CLOTH, full = true, seed = 1 }) { k.c(0.26, 0.2, 0.36, 0, 0, 0, c, 9); k.c(0.275, 0.275, 0.03, 0, 0.34, 0, c, 9); if (full) heap(k, kaguRandom(seed), 5, 0.26, cs, 0.34); } },
-  dryrack: { n: '室内物干し', f(k, { w = 1, d = 0.55, h = 1, cs = CLOTH, c = STEEL }) { for (const x of [-1, 1]) { k.t([x * w / 2, 0, -d / 2], [x * w / 2, h, d / 2], 0.012, c); k.t([x * w / 2, 0, d / 2], [x * w / 2, h, -d / 2], 0.012, c); } for (let i = 0; i < 4; i++) { const z = -d / 2 + i * d / 3; k.t([-w / 2, h, z], [w / 2, h, z], 0.009, c); let x = -w / 2 + 0.08 + (i % 2) * 0.05; for (let j = 0; x < w / 2 - 0.2; j++) { const cw = 0.16 + ((i * 3 + j * 5) % 4) * 0.05, ch = 0.3 + ((i + j * 2) % 3) * 0.13; if (x + cw > w / 2) break; k.b(cw, ch, 0.02, x + cw / 2, h - ch, z, cs[(i * 2 + j) % cs.length]); x += cw + 0.03; } } } },
+  dryrack: { n: '室内物干し', f(k, { w = 1, d = 0.55, h = 1, cs = CLOTH, c = STEEL }) { for (const x of [-1, 1]) { k.t([x * w / 2, 0, -d / 2], [x * w / 2, h, d / 2], 0.012, c); k.t([x * w / 2, 0, d / 2], [x * w / 2, h, -d / 2], 0.012, c); } for (let i = 0; i < 4; i++) { const z = -d / 2 + i * d / 3; k.t([-w / 2, h, z], [w / 2, h, z], 0.009, c); let x = -w / 2 + 0.08 + (i % 2) * 0.05; for (let j = 0; x < w / 2 - 0.2; j++) { const cw = 0.16 + ((i * 3 + j * 5) % 4) * 0.05, ch = 0.3 + ((i + j * 2) % 3) * 0.13; if (x + cw > w / 2) break; k.mess(() => k.b(cw, ch, 0.02, x + cw / 2, h - ch, z, cs[(i * 2 + j) % cs.length])); x += cw + 0.03; } } } },
   rail: { n: 'ハンガーラック', f(k, { w = 1.2, h = 1.55, cs = CLOTH, n = 11, c = BLACK }) { for (const s of [-1, 1]) { k.t([s * w / 2, 0.03, 0], [s * w / 2, h, 0], 0.015, c); k.b(0.04, 0.04, 0.45, s * w / 2, 0, 0, c); } k.t([-w / 2, h, 0], [w / 2, h, 0], 0.015, c); k.b(w, 0.02, 0.4, 0, 0.12, 0, c); for (let i = 0; i < n; i++) garment(k, -w / 2 + 0.1 + i * (w - 0.2) / (n - 1) , h, 0, cs[i % cs.length], i % 4 === 1); } },
-  shoes: { n: 'くつ', f(k, { cs = ['#31394d'], messy = false, seed = 1 }) { const r = kaguRandom(seed); cs.forEach((c, i) => { for (const s of [-1, 1]) { const x = (i - (cs.length - 1) / 2) * 0.27 + s * 0.055 * (messy ? 1.25 : 1), z = messy ? (r() - 0.5) * 0.18 : 0, a = messy ? (r() - 0.5) * 1.1 : 0; k.b(0.085, 0.05, 0.25, x, 0, z, c, [0, a, 0]); k.b(0.08, 0.05, 0.12, x - Math.sin(a) * 0.06, 0.05, z - Math.cos(a) * 0.06, c, [0, a, 0]); } }); } },
+  shoes: { n: 'くつ', f(k, { cs = ['#31394d'], messy = false, seed = 1 }) { const r = kaguRandom(seed); const keep = Math.ceil(cs.length / 2); cs.forEach((c, i) => { k.messy = i >= keep; for (const s of [-1, 1]) { const x = (i - (cs.length - 1) / 2) * 0.27 + s * 0.055 * (messy ? 1.25 : 1), z = messy ? (r() - 0.5) * 0.18 : 0, a = messy ? (r() - 0.5) * 1.1 : 0; k.b(0.085, 0.05, 0.25, x, 0, z, c, [0, a, 0]); k.b(0.08, 0.05, 0.12, x - Math.sin(a) * 0.06, 0.05, z - Math.cos(a) * 0.06, c, [0, a, 0]); } }); k.messy = false; } },
   box: { n: '段ボール箱', f(k, { w = 0.42, h = 0.3, d = 0.32, c = '#c9a274', open = false }) { k.b(w, h, d, 0, 0, 0, c); if (open) { for (const s of [-1, 1]) { k.b(w, 0.008, d * 0.45, 0, h + d * 0.13, s * (d / 2 + d * 0.13), c, [s * 0.7, 0, 0]); } k.b(w - 0.03, 0.01, d - 0.03, 0, h - 0.004, 0, '#6d5236'); } else k.b(0.05, 0.004, d + 0.004, 0, h, 0, '#e6d2a4'); } },
   trashbag: { n: 'ごみ袋', f(k, { c = '#dfe6ea' }) { k.s(0.22, 0, 0.17, 0, c, [1, 0.85, 1]); k.place(new THREE.ConeGeometry(0.08, 0.14, 6), c, 0, 0.38, 0, [Math.PI, 0, 0]); } },
   bin: { n: 'ごみ箱', f(k, { c = '#8a9096', full = false }) { k.c(0.14, 0.11, 0.32, 0, 0, 0, c, 8); if (full) for (let i = 0; i < 4; i++) k.s(0.06, Math.cos(i * 1.7) * 0.06, 0.33 + i * 0.015, Math.sin(i * 1.7) * 0.06, WHITE); } },
@@ -464,6 +466,12 @@ export function createKagu(type, options = {}) {
   if (k.light.length) {
     const g = new THREE.Mesh(mergeGeometries(k.light), kaguGlowMaterial);
     g.name = '光'; g.userData.outline = true;
+    mesh.add(g);
+  }
+  if (k.loose.length) {
+    const g = new THREE.Mesh(mergeGeometries(k.loose), kaguMaterial);
+    g.name = '散らかり'; g.userData.outline = true; g.userData.mess = true;
+    g.castShadow = true; g.receiveShadow = false;
     mesh.add(g);
   }
   return mesh;

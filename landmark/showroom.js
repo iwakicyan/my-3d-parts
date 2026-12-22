@@ -35,6 +35,7 @@ const ROOM_RECTS = [[-O, -I, -O, I], [-I, I, -O, I], [I, O, -I, O]];   // 玄関
 //   床に置く   [種類, x, z, 向き（度。0 で +z、90 で +x を向く）, 設定, 印]
 //   壁に掛ける [種類, 壁の名前, 壁に沿った座標（奥・手前の壁は x、左右の壁は z）, 高さ, 設定, 印]
 //   印：o = 下にある物の上に載せる（高さは真上から探して決める）／ m = 散らかり（「片づける」で隠れる。載せる高さも同じく探す）
+//   段ボール（box で色の指定なし）は印がなくても片づけで隠れる。干した服・くつの半分は家具の中で分けてあり（kagu.js の mess）、同じく隠れる
 //   clutter は散らかり具合 0〜5
 //   entry は玄関の床：color・pattern・n（横幅に並ぶタイルの数）・dark（checker の暗いほうの明るさ）・sill（見切り材の色）
 export const SHOWROOM_STYLES = [
@@ -387,7 +388,7 @@ export function createShowroomKagu(style) {
       }
       if (mount !== 'ceil') { m.updateMatrixWorld(true); base.push(m); }
     }
-    if (mark.includes('m')) m.userData.mess = true;
+    if (mark.includes('m') || (type === 'box' && !opt.c)) m.userData.mess = true;   // 段ボール（色の指定なし）は印がなくても片づける
     root.add(m);
   });
   return root;
