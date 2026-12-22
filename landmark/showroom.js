@@ -304,11 +304,11 @@ const entryEdge = (h, t) => mergeGeometries([
 ]);
 export const SHOWROOM_PARTITIONS = ['none', 'low'];   // 玄関の仕切り：なし／腰の高さの壁
 
-// ── スイッチパネル：出入口の右わき（出入口の壁の内側。入ってきた人から見て右うしろ）。壁の色・床の色・明かりの暖かさ・明るさ・片づけ
-//   左に壁（長方形）と床（台形）のスイッチを上下に並べ、スイッチそのものをいまの色で塗る。右に暖かさ・明るさ（上下で上げ下げ）・片づけ
+// ── スイッチパネル：出入口の右わき（出入口の壁の内側。入ってきた人から見て右うしろ）。縦長で、上から
+//   壁（長方形）と床（台形）のスイッチ（スイッチそのものをいまの色で塗る）／明かりの暖かさ・明るさ（上半分で上げる・下半分で下げる）／小さな「片付け」ボタン
 //   createShowroomShell が作って userData.panel に入れる。押すのは使う側：レイが当たったメッシュを panel.userData.press(mesh) に渡すと
 //   { key: 'wall' | 'floor' | 'warm' | 'bright' | 'tidy', dir: 1 | -1 } が返る（壁・床は色を選ぶパネルを出すのも使う側）。表示は panel.userData.setState({ wall, floor, warm, bright, tidy })
-export const SHOWROOM_PANEL = { x: DOOR.x + DOOR.w / 2 + 0.32, y: 1.15 };
+export const SHOWROOM_PANEL = { x: DOOR.x + DOOR.w / 2 + 0.22, y: 1.15 };
 export const SHOWROOM_WALL_COLORS = ['#f3f2ee', '#ece5d3', '#e6d6c3', '#d7e3dd', '#cfdbe6', '#efd3cb', '#6b7b8c', '#3c4250'];
 export const SHOWROOM_FLOOR_COLORS = ['#c9c7c1', '#e0cfae', '#b88a5e', '#8a6242', '#6d5a4a', '#9aa0a3', '#b9b982'];
 // 明かり：5 段。真ん中（2）がふだん。warm は光の色（青白い → 電球色）、bright は明るさの倍率
@@ -330,7 +330,7 @@ function createShowroomPanel() {
   const g = new THREE.Group();
   g.name = 'スイッチパネル';
   const lam = c => new THREE.MeshLambertMaterial({ color: c });
-  const W = 0.48, Hp = 0.2, D = 0.014;
+  const W = 0.2, Hp = 0.42, D = 0.014, Z = 0.012 + D + 0.0005;   // Z：スイッチの表の面
   g.add(new THREE.Mesh(new THREE.BoxGeometry(W, Hp, 0.012).translate(0, 0, 0.006), lam('#f7f6f2')));
   const keys = [], dots = {}, faces = {};
   const addKey = (geo, x, y, info, c = '#ffffff') => {
@@ -338,37 +338,44 @@ function createShowroomPanel() {
     m.position.set(x, y, 0.012); m.userData.panel = info; m.name = 'スイッチ';
     g.add(m); keys.push(m); return m;
   };
-  // 左：壁（長方形）と床（台形）。絵のとおり、床は下が広い
-  const LX = -0.13, ww = 0.15, wh = 0.08, wy = 0.033;
-  faces.wall = addKey(new THREE.BoxGeometry(ww, wh, D).translate(0, 0, D / 2), LX, wy, { key: 'wall', dir: 1 });
+  const box = (w, h, d = D) => new THREE.BoxGeometry(w, h, d).translate(0, 0, d / 2);
+  // 上：壁（長方形）と床（台形）。絵のとおり、床は下が広い
+  const ww = 0.14, wh = 0.08, wy = Hp / 2 - 0.022 - wh / 2;
+  faces.wall = addKey(box(ww, wh), 0, wy, { key: 'wall', dir: 1 });
   const ft = ww * 0.84, fb = ww * 1.24, fh = 0.07, fy = wy - wh / 2 - 0.008 - fh;
   const tr = new THREE.Shape([[-fb / 2, 0], [fb / 2, 0], [ft / 2, fh], [-ft / 2, fh]].map(p => new THREE.Vector2(...p)));
-  faces.floor = addKey(new THREE.ExtrudeGeometry(tr, { depth: D, bevelEnabled: false }), LX, fy, { key: 'floor', dir: 1 });
+  faces.floor = addKey(new THREE.ExtrudeGeometry(tr, { depth: D, bevelEnabled: false }), 0, fy, { key: 'floor', dir: 1 });
   const wallText = textPlane(ww, wh), floorText = textPlane(fb, fh);
-  wallText.position.set(LX, wy, 0.012 + D + 0.0005); floorText.position.set(LX, fy + fh / 2, 0.012 + D + 0.0005);
+  wallText.position.set(0, wy, Z); floorText.position.set(0, fy + fh / 2, Z);
   g.add(wallText, floorText);
-  // 右：暖かさ・明るさ・片づけ
-  const kw = 0.06, kh = 0.1, ky = 0.012, RX = [0.035, 0.11, 0.185];
+  // 真ん中：暖かさ・明るさ
+  const kw = 0.06, kh = 0.1, MX = [-0.045, 0.045], ly = fy - 0.022, dy = ly - 0.017, ky = dy - 0.014 - kh / 2;
   const offDot = '#d8d6d0';
+  const label = textPlane(W, 0.022, 256);
+  label.position.set(0, ly, 0.0125);
+  label.userData.draw(['暖かさ', '明るさ'].map((t, i) => [t, 0.5 + MX[i] / W]), '#6b6b6b', 20);
+  g.add(label);
   ['warm', 'bright'].forEach((k, i) => {
-    const x = RX[i];
-    for (const d of [1, -1]) {   // 上半分で上げる・下半分で下げる
-      addKey(new THREE.BoxGeometry(kw, kh / 2 - 0.002, D).translate(0, 0, D / 2), x, ky + d * (kh / 4 + 0.001), { key: k, dir: d });
+    const x = MX[i];
+    for (const d of [1, -1]) {
+      addKey(box(kw, kh / 2 - 0.002), x, ky + d * (kh / 4 + 0.001), { key: k, dir: d });
       const t = new THREE.Mesh(new THREE.CircleGeometry(0.009, 3).rotateZ(d * Math.PI / 2), lam('#9a9a9a'));
-      t.position.set(x, ky + d * kh / 4, 0.012 + D + 0.0005); g.add(t);
+      t.position.set(x, ky + d * kh / 4, Z); g.add(t);
     }
     dots[k] = [0, 1, 2, 3, 4].map(j => {
       const m = new THREE.Mesh(new THREE.CircleGeometry(0.0055, 8), new THREE.MeshBasicMaterial({ color: offDot }));
-      m.position.set(x + (j - 2) * 0.012, ky + kh / 2 + 0.014, 0.0125); g.add(m); return m;
+      m.position.set(x + (j - 2) * 0.012, dy, 0.0125); g.add(m); return m;
     });
   });
-  addKey(new THREE.BoxGeometry(kw, kh, D).translate(0, 0, D / 2), RX[2], ky, { key: 'tidy', dir: 1 });
-  const lamp = new THREE.Mesh(new THREE.BoxGeometry(kw * 0.7, 0.012, 0.004), new THREE.MeshBasicMaterial({ color: offDot }));
-  lamp.position.set(RX[2], ky + kh / 2 + 0.014, 0.014); g.add(lamp);
-  const label = textPlane(W, 0.03, 512);
-  label.position.set(0, -Hp / 2 + 0.02, 0.0125);
-  label.userData.draw(['暖かさ', '明るさ', '片づけ'].map((t, i) => [t, 0.5 + RX[i] / W]), '#6b6b6b', 30);
-  g.add(label);
+  // 下：小さな「片付け」ボタン。左のランプが片付け中に緑
+  const tw = 0.1, th = 0.034, ty = -Hp / 2 + 0.02 + th / 2, TD = 0.008;
+  addKey(box(tw, th, TD), 0.01, ty, { key: 'tidy', dir: 1 });
+  const tidyText = textPlane(tw, th);
+  tidyText.position.set(0.01, ty, 0.012 + TD + 0.0005);
+  tidyText.userData.draw([['片付け', 0.5]], '#4a4a4a', 22);
+  g.add(tidyText);
+  const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.006, 10), new THREE.MeshBasicMaterial({ color: offDot }));
+  lamp.position.set(-0.065, ty, 0.0125); g.add(lamp);
   g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
   const ink = c => new THREE.Color(c).getHSL({}).l > 0.55 ? '#4a4a4a' : '#f4f2ec';   // 明るい色なら濃い字
   const u = g.userData;
