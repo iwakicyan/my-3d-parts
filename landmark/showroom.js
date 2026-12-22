@@ -314,8 +314,8 @@ export const SHOWROOM_PANEL = { x: DOOR.x + DOOR.w / 2 + 0.26, y: 0.85, s: 1.5 }
 // 壁・床の色のプリセット：10 スタイルの壁の色・床の色を全部集めたもの（スタイルの順）に、前から選べた色を足したもの（減らさない）
 export const SHOWROOM_WALL_COLORS = [...new Set([...SHOWROOM_STYLES.map(s => s.wall), '#f3f2ee', '#ece5d3', '#e6d6c3', '#d7e3dd', '#cfdbe6', '#efd3cb', '#6b7b8c', '#3c4250'])];
 export const SHOWROOM_FLOOR_COLORS = [...new Set([...SHOWROOM_STYLES.map(s => s.floor), '#c9c7c1', '#e0cfae', '#b88a5e', '#8a6242', '#6d5a4a', '#9aa0a3', '#b9b982'])];
-// 明かり：5 段。真ん中（2）がふだん。warm は光の色（青白い → 電球色）、bright は明るさの倍率
-export const SHOWROOM_LIGHT = { warm: ['#cfe0ff', '#e9f0ff', '#fff8f0', '#ffe2b8', '#ffc98a'], bright: [0.45, 0.7, 1, 1.3, 1.6] };
+// 明かり：6 段。warm は光の色（青白い → 電球色 → 赤み）、bright は明るさの倍率（いちばん暗い段から）。ふだんの段は start
+export const SHOWROOM_LIGHT = { warm: ['#cfe0ff', '#e9f0ff', '#fff8f0', '#ffe2b8', '#ffc98a', '#ffa860'], bright: [0.25, 0.45, 0.7, 1, 1.3, 1.6], start: { warm: 2, bright: 3 } };
 // 文字だけのキャンバス（背景は透明）。色を変えたら draw し直す
 function textPlane(w, h, px = 128) {
   const cv = document.createElement('canvas'); cv.width = px; cv.height = Math.round(px * h / w);
@@ -351,7 +351,7 @@ function createShowroomPanel() {
   const wallText = textPlane(ww, wh), floorText = textPlane(fb, fh);
   wallText.position.set(0, wy, Z); floorText.position.set(0, fy + fh / 2, Z);
   g.add(wallText, floorText);
-  // 真ん中：暖かさ・明るさ。ゲージ（5 段）はスイッチの外側に縦に、下が 0
+  // 真ん中：暖かさ・明るさ。ゲージ（6 段）はスイッチの外側に縦に、下が 0
   const kw = 0.06, kh = 0.1, MX = [-0.035, 0.035], GX = [-0.077, 0.077], ly = fy - 0.022, ky = ly - 0.016 - kh / 2;
   const offDot = '#d8d6d0';
   const label = textPlane(W, 0.022, 256);
@@ -365,9 +365,10 @@ function createShowroomPanel() {
       const t = new THREE.Mesh(new THREE.CircleGeometry(0.009, 3).rotateZ(d * Math.PI / 2), lam('#9a9a9a'));
       t.position.set(x, ky + d * kh / 4, Z); g.add(t);
     }
-    dots[k] = [0, 1, 2, 3, 4].map(j => {
+    const n = SHOWROOM_LIGHT[k].length;
+    dots[k] = Array.from({ length: n }, (_, j) => {
       const m = new THREE.Mesh(new THREE.CircleGeometry(0.0055, 8), new THREE.MeshBasicMaterial({ color: offDot }));
-      m.position.set(GX[i], ky + (j - 2) * 0.019, 0.0125); g.add(m); return m;
+      m.position.set(GX[i], ky + (j - (n - 1) / 2) * 0.017, 0.0125); g.add(m); return m;
     });
   });
   // 下：小さな TIDY ボタン。ふだんはダーク、片付け中はライト
@@ -381,7 +382,7 @@ function createShowroomPanel() {
   const u = g.userData;
   u.keys = keys;
   u.press = m => (m && m.userData.panel) || null;
-  u.setState = ({ wall = '#f3f2ee', floor = '#c9c7c1', warm = 2, bright = 2, tidy = false } = {}) => {
+  u.setState = ({ wall = '#f3f2ee', floor = '#c9c7c1', warm = SHOWROOM_LIGHT.start.warm, bright = SHOWROOM_LIGHT.start.bright, tidy = false } = {}) => {
     faces.wall.material.color.set(wall); faces.floor.material.color.set(floor);
     wallText.userData.draw([['WALL', 0.5]], ink(wall), 30); floorText.userData.draw([['FLOOR', 0.5]], ink(floor), 26);
     tidyKey.material.color.set(tidy ? LIGHT_KEY : DARK_KEY); tidyText.userData.draw([['TIDY', 0.5]], tidy ? '#4a4a4a' : '#f4f2ec', 22);

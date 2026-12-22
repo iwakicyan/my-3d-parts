@@ -1340,7 +1340,7 @@ function setRoomColor(c){
   syncPanel();
 }
 // ── スイッチパネル（出入口の右わき）：壁・床は押すと色を選ぶパネルが出る。暖かさ・明るさは 5 段（真ん中がふだん）
-const light={warm:2,bright:2};
+const light={...SHOWROOM_LIGHT.start};
 function applyLight(){
   const c=new THREE.Color(SHOWROOM_LIGHT.warm[light.warm]), k=SHOWROOM_LIGHT.bright[light.bright];
   amb.color.copy(c); amb.intensity=1.5*k;
@@ -1395,7 +1395,7 @@ clickHook=(x,y)=>{
   if(p.key==='wall')setTimeout(()=>openSwatches('wall',SHOWROOM_WALL_COLORS,x,y));   // 閉じる処理（mousedown）のあとで開く
   else if(p.key==='floor')setTimeout(()=>openSwatches('floor',SHOWROOM_FLOOR_COLORS,x,y));
   else if(p.key==='tidy')$('room-tidy').click();
-  else {light[p.key]=Math.max(0,Math.min(4,light[p.key]+p.dir));applyLight();}
+  else {light[p.key]=Math.max(0,Math.min(SHOWROOM_LIGHT[p.key].length-1,light[p.key]+p.dir));applyLight();}
   return true;
 };
 const styleColor=st=>({wall:st.wall,floor:st.floor,entry:st.entry.color});
