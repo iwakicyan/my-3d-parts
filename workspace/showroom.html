@@ -1356,14 +1356,14 @@ document.body.appendChild(swatchBox);
 const closeSwatches=()=>{swatchBox.style.display='none';};
 function openSwatches(key,list,x,y){
   const own=key==='wall'?showroomStyle(styleId).wall:showroomStyle(styleId).floor;
-  const all=[own,...list.filter(c=>c.toLowerCase()!==own.toLowerCase())];
+  const all=list;   // 10 スタイルの色を全部集めたプリセット（この部屋のもとの色も入っている）
   const pick=c=>{setRoomColor({[key]:c});if(sharedColor)sharedColor={...roomColor};show();};
   const show=()=>{
     swatchBox.innerHTML=`<div style="margin:0 2px 6px;font-weight:bold">${key==='wall'?'WALL':'FLOOR'}</div>`;
     const row=document.createElement('div'); row.style.cssText='display:grid;grid-template-columns:repeat(4,28px);gap:6px';
     all.forEach((c,i)=>{
       const b=document.createElement('button'); const on=c.toLowerCase()===roomColor[key].toLowerCase();
-      b.title=i?c:c+'（original）';
+      b.title=c.toLowerCase()===own.toLowerCase()?c+'（original）':c;
       b.style.cssText=`width:28px;height:28px;border-radius:6px;cursor:pointer;background:${c};border:${on?'3px solid #3a7bd5':'1px solid #ccc'}`;
       b.addEventListener('click',()=>pick(c)); row.appendChild(b);
     });
