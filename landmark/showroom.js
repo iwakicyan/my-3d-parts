@@ -310,7 +310,7 @@ export const SHOWROOM_PARTITIONS = ['none', 'low'];   // 玄関の仕切り：�
 //   壁（長方形）と床（台形）のスイッチ（スイッチそのものをいまの色で塗る）／明かりの暖かさ・明るさ（上半分で上げる・下半分で下げる。外側に縦のゲージ）／小さな TIDY ボタン（ふだんダーク・片付け中ライト）。表記は英語
 //   createShowroomShell が作って userData.panel に入れる。押すのは使う側：レイが当たったメッシュを panel.userData.press(mesh) に渡すと
 //   { key: 'wall' | 'floor' | 'warm' | 'bright' | 'tidy', dir: 1 | -1 } が返る（壁・床は色を選ぶパネルを出すのも使う側）。表示は panel.userData.setState({ wall, floor, warm, bright, tidy })
-export const SHOWROOM_PANEL = { x: DOOR.x + DOOR.w / 2 + 0.22, y: 1.15 };
+export const SHOWROOM_PANEL = { x: DOOR.x + DOOR.w / 2 + 0.26, y: 0.85, s: 1.5 };   // s：パネルの倍率（中の寸法は 1 倍で書いてある）
 export const SHOWROOM_WALL_COLORS = ['#f3f2ee', '#ece5d3', '#e6d6c3', '#d7e3dd', '#cfdbe6', '#efd3cb', '#6b7b8c', '#3c4250'];
 export const SHOWROOM_FLOOR_COLORS = ['#c9c7c1', '#e0cfae', '#b88a5e', '#8a6242', '#6d5a4a', '#9aa0a3', '#b9b982'];
 // 明かり：5 段。真ん中（2）がふだん。warm は光の色（青白い → 電球色）、bright は明るさの倍率
@@ -389,6 +389,7 @@ function createShowroomPanel() {
   };
   u.setState();
   g.position.set(SHOWROOM_PANEL.x, SHOWROOM_PANEL.y, O);
+  g.scale.setScalar(SHOWROOM_PANEL.s);
   g.rotation.y = Math.PI;   // 部屋の中（-z）を向く
   return g;
 }
