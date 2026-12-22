@@ -517,23 +517,39 @@ export function createShowroomExterior({ name, color = '#f1efe9' } = {}) {
   return g;
 }
 
-// 表札：外から見て出入口の右わきの外壁に貼る（出入口の壁の外の面）。text は 1〜2 文字（棟の名前）
+// 表札の字：イ〜ヌを、まっすぐな棒（一画 = 直線をつないだ折れ線）だけで描く記号のような字。座標は 0〜1 の正方形（x 右・y 下）
+const PLATE_GLYPHS = {
+  'イ': [[[0.78, 0.08], [0.18, 0.56]], [[0.55, 0.34], [0.55, 0.94]]],
+  'ロ': [[[0.18, 0.18], [0.18, 0.86], [0.82, 0.86], [0.82, 0.18], [0.18, 0.18]]],
+  'ハ': [[[0.38, 0.22], [0.12, 0.86]], [[0.62, 0.22], [0.9, 0.86]]],
+  'ニ': [[[0.24, 0.24], [0.76, 0.24]], [[0.1, 0.8], [0.9, 0.8]]],
+  'ホ': [[[0.1, 0.34], [0.9, 0.34]], [[0.5, 0.06], [0.5, 0.94]], [[0.3, 0.56], [0.1, 0.82]], [[0.7, 0.56], [0.9, 0.82]]],
+  'ヘ': [[[0.06, 0.62], [0.34, 0.3], [0.94, 0.82]]],
+  'ト': [[[0.34, 0.06], [0.34, 0.94]], [[0.34, 0.42], [0.82, 0.64]]],
+  'チ': [[[0.76, 0.08], [0.24, 0.22]], [[0.08, 0.46], [0.92, 0.46]], [[0.5, 0.18], [0.5, 0.7], [0.28, 0.94]]],
+  'リ': [[[0.28, 0.14], [0.28, 0.62]], [[0.72, 0.08], [0.72, 0.64], [0.44, 0.94]]],
+  'ヌ': [[[0.18, 0.18], [0.82, 0.18], [0.2, 0.9]], [[0.36, 0.5], [0.84, 0.86]]],
+};
+// 表札：外から見て出入口の右わきの外壁に貼る（出入口の壁の外の面）。枠のない明るい板に、棒の字（PLATE_GLYPHS）。text は 1 文字（棟の名前）
 export function createShowroomNameplate(text) {
-  const g = new THREE.Group();
-  g.name = '表札';
-  const w = 0.17, h = 0.24;
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.03, h + 0.03, 0.02).translate(0, 0, 0.01), new THREE.MeshLambertMaterial({ color: '#5a4032' }));
+  const w = 0.17, h = 0.24, d = 0.012;
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = Math.round(128 * h / w);
   const cx = cv.getContext('2d');
   cx.fillStyle = '#f1ece0'; cx.fillRect(0, 0, cv.width, cv.height);
-  cx.fillStyle = '#2b2d33'; cx.font = `bold ${text.length > 1 ? 64 : 104}px serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-  cx.fillText(text, cv.width / 2, cv.height / 2 + 4);
+  const s = cv.width * 0.72, ox = (cv.width - s) / 2, oy = (cv.height - s) / 2;
+  cx.strokeStyle = '#2b2d33'; cx.lineWidth = s * 0.11; cx.lineCap = 'square'; cx.lineJoin = 'miter';
+  for (const stroke of PLATE_GLYPHS[text] || []) {
+    cx.beginPath();
+    stroke.forEach(([x, y], i) => (i ? cx.lineTo : cx.moveTo).call(cx, ox + x * s, oy + y * s));
+    cx.stroke();
+  }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex }));
-  face.position.z = 0.0205;
-  g.add(frame, face);
-  g.position.set(DOOR.x + DOOR.w / 2 + 0.3, 1.5, O + T);
-  return g;
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(0, 0, d / 2), [
+    ...Array(4).fill(new THREE.MeshLambertMaterial({ color: '#f1ece0' })), new THREE.MeshLambertMaterial({ map: tex }), new THREE.MeshLambertMaterial({ color: '#f1ece0' }),
+  ]);
+  plate.name = '表札';
+  plate.position.set(DOOR.x + DOOR.w / 2 + 0.3, 1.5, O + T);
+  return plate;
 }
 
 export function createShowroom({ style = 'berlin', wallColor, floorColor, entryColor, partition = 'none', tidy = false } = {}) {
