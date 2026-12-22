@@ -7,6 +7,7 @@ import { createKagu, KAGU, kaguRandom } from '../parts/kagu.js';
 //  createShowroom({ style, wallColor, floorColor, entryColor, partition, tidy })  … 部屋と家具をまとめたもの
 //    createShowroomShell(...)  … 部屋だけ（床・玄関の床・壁 8 枚・天井・スイッチパネル）。userData.setWallColor / setFloorColor / setEntryColor / setFloor / setPartition / setClosed / update(camera)
 //    createShowroomKagu(style) … 家具だけ（1 点 = 1 メッシュ）
+//    createShowroomNameplate(text) … 表札（外から見て出入口の右わきの外壁）
 //  単位は m。原点=床の中心・+y が上・+z が正面（出入口のある側）
 //  間取り：一辺 3.88m の正方形 2 つを斜めに 1.04m ずらして重ねた形（左手前と右奥の角が欠ける）。1.5 部屋ぶん・天井 2.8m
 //    出入口（幅 1m・高さ 2m・上の角を落とした形）を入った所が玄関（SHOWROOM_ENTRY）。床の色と柄を変え、部屋との境に見切り材を敷く。玄関の右の奥まった所は部屋の続き
@@ -491,6 +492,25 @@ export function updateShowroomKagu(kagu, shell, tidy = false) {
   kagu.traverse(o => {
     if (o.userData.wall || o.userData.mess) o.visible = !(tidy && o.userData.mess) && (!o.userData.wall || shown[o.userData.wall] !== false);
   });
+}
+
+// 表札：外から見て出入口の右わきの外壁に貼る（出入口の壁の外の面）。text は 1〜2 文字（棟の名前）
+export function createShowroomNameplate(text) {
+  const g = new THREE.Group();
+  g.name = '表札';
+  const w = 0.17, h = 0.24;
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.03, h + 0.03, 0.02).translate(0, 0, 0.01), new THREE.MeshLambertMaterial({ color: '#5a4032' }));
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = Math.round(128 * h / w);
+  const cx = cv.getContext('2d');
+  cx.fillStyle = '#f1ece0'; cx.fillRect(0, 0, cv.width, cv.height);
+  cx.fillStyle = '#2b2d33'; cx.font = `bold ${text.length > 1 ? 64 : 104}px serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.fillText(text, cv.width / 2, cv.height / 2 + 4);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex }));
+  face.position.z = 0.0205;
+  g.add(frame, face);
+  g.position.set(DOOR.x + DOOR.w / 2 + 0.3, 1.5, O + T);
+  return g;
 }
 
 export function createShowroom({ style = 'berlin', wallColor, floorColor, entryColor, partition = 'none', tidy = false } = {}) {
