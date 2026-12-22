@@ -5,7 +5,7 @@ import { createKagu, KAGU, kaguRandom } from '../parts/kagu.js';
 // ============================================================
 //  モデルルーム — 同じ間取りに、いろんな国の世帯を想定した 10 スタイルの家具を置く（手描きの間取り図とスケッチから）
 //  createShowroom({ style, wallColor, floorColor, entryColor, partition, tidy })  … 部屋と家具をまとめたもの
-//    createShowroomShell(...)  … 部屋だけ（床・玄関の床・壁 8 枚・天井）。userData.setWallColor / setFloorColor / setEntryColor / setFloor / setPartition / setClosed / update(camera)
+//    createShowroomShell(...)  … 部屋だけ（床・玄関の床・壁 8 枚・天井・スイッチパネル）。userData.setWallColor / setFloorColor / setEntryColor / setFloor / setPartition / setClosed / update(camera)
 //    createShowroomKagu(style) … 家具だけ（1 点 = 1 メッシュ）
 //  単位は m。原点=床の中心・+y が上・+z が正面（出入口のある側）
 //  間取り：一辺 3.88m の正方形 2 つを斜めに 1.04m ずらして重ねた形（左手前と右奥の角が欠ける）。1.5 部屋ぶん・天井 2.8m
@@ -304,6 +304,76 @@ const entryEdge = (h, t) => mergeGeometries([
 ]);
 export const SHOWROOM_PARTITIONS = ['none', 'low'];   // 玄関の仕切り：なし／腰の高さの壁
 
+// ── スイッチパネル：入ってすぐ左（出入口の壁の内側、出入口の左わき）。壁の色・床の色・明かりの暖かさ・明るさ・片づけ
+//   createShowroomShell が作って userData.panel に入れる。押すのは使う側：レイが当たったメッシュを panel.userData.press(mesh) に渡すと
+//   { key: 'wall' | 'floor' | 'warm' | 'bright' | 'tidy', dir: 1 | -1 } が返る。表示は panel.userData.setState({ wall, floor, warm, bright, tidy })
+export const SHOWROOM_PANEL = { x: DOOR.x - DOOR.w / 2 - 0.3, y: 1.15 };
+export const SHOWROOM_WALL_COLORS = ['#f3f2ee', '#ece5d3', '#e6d6c3', '#d7e3dd', '#cfdbe6', '#efd3cb', '#6b7b8c', '#3c4250'];
+export const SHOWROOM_FLOOR_COLORS = ['#c9c7c1', '#e0cfae', '#b88a5e', '#8a6242', '#6d5a4a', '#9aa0a3', '#b9b982'];
+// 明かり：5 段。真ん中（2）がふだん。warm は光の色（青白い → 電球色）、bright は明るさの倍率
+export const SHOWROOM_LIGHT = { warm: ['#cfe0ff', '#e9f0ff', '#fff8f0', '#ffe2b8', '#ffc98a'], bright: [0.45, 0.7, 1, 1.3, 1.6] };
+function createShowroomPanel() {
+  const g = new THREE.Group();
+  g.name = 'スイッチパネル';
+  const lam = c => new THREE.MeshLambertMaterial({ color: c });
+  const W = 0.44, Hp = 0.2, kw = 0.066, kh = 0.1, gap = 0.083;
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(W, Hp, 0.012).translate(0, 0, 0.006), lam('#f7f6f2'));
+  g.add(plate);
+  // 文字（キャンバス）
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 48;
+  const cx = cv.getContext('2d');
+  cx.fillStyle = '#f7f6f2'; cx.fillRect(0, 0, 512, 48);
+  cx.fillStyle = '#6b6b6b'; cx.font = 'bold 22px sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  const LABELS = ['壁', '床', '暖かさ', '明るさ', '片づけ'];
+  LABELS.forEach((t, i) => cx.fillText(t, 256 + (i - 2) * gap / W * 512, 24));
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const label = new THREE.Mesh(new THREE.PlaneGeometry(W, W * 48 / 512), new THREE.MeshBasicMaterial({ map: tex }));
+  label.position.set(0, -Hp / 2 + 0.026, 0.0125);
+  g.add(label);
+  const keys = [], dots = {}, chips = {};
+  const key = (x, y, h, info, c = '#ffffff') => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(kw, h, 0.014).translate(0, 0, 0.007), lam(c));
+    m.position.set(x, y, 0.012); m.userData.panel = info; m.name = 'スイッチ';
+    g.add(m); keys.push(m); return m;
+  };
+  const ky = 0.012;
+  ['wall', 'floor', 'warm', 'bright', 'tidy'].forEach((k, i) => {
+    const x = (i - 2) * gap;
+    if (k === 'warm' || k === 'bright') {   // 上半分で上げる・下半分で下げる
+      key(x, ky + kh / 4 + 0.001, kh / 2 - 0.002, { key: k, dir: 1 });
+      key(x, ky - kh / 4 - 0.001, kh / 2 - 0.002, { key: k, dir: -1 });
+      // ▲▼ の印
+      for (const d of [1, -1]) {
+        const t = new THREE.Mesh(new THREE.CircleGeometry(0.009, 3).rotateZ(d > 0 ? Math.PI / 2 : -Math.PI / 2), lam('#9a9a9a'));
+        t.position.set(x, ky + d * kh / 4, 0.0265); g.add(t);
+      }
+      dots[k] = [0, 1, 2, 3, 4].map(j => {
+        const m = new THREE.Mesh(new THREE.CircleGeometry(0.0055, 8), new THREE.MeshBasicMaterial({ color: '#d8d6d0' }));
+        m.position.set(x + (j - 2) * 0.013, ky + kh / 2 + 0.014, 0.0125); g.add(m); return m;
+      });
+    } else {
+      key(x, ky, kh, { key: k, dir: 1 });
+      const m = new THREE.Mesh(new THREE.BoxGeometry(kw * 0.7, 0.014, 0.004), new THREE.MeshBasicMaterial({ color: '#d8d6d0' }));
+      m.position.set(x, ky + kh / 2 + 0.014, 0.014); g.add(m); chips[k] = m;
+    }
+  });
+  g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+  const u = g.userData;
+  u.keys = keys;
+  u.press = m => (m && m.userData.panel) || null;
+  u.setState = ({ wall, floor, warm = 2, bright = 2, tidy = false } = {}) => {
+    if (wall) chips.wall.material.color.set(wall);
+    if (floor) chips.floor.material.color.set(floor);
+    chips.tidy.material.color.set(tidy ? '#7fd07a' : '#d8d6d0');
+    dots.warm.forEach((d, j) => d.material.color.set(j <= warm ? SHOWROOM_LIGHT.warm[j] : '#d8d6d0'));
+    dots.bright.forEach((d, j) => d.material.color.set(j <= bright ? '#ffd36a' : '#d8d6d0'));
+  };
+  u.setState();
+  g.position.set(SHOWROOM_PANEL.x, SHOWROOM_PANEL.y, O);
+  g.rotation.y = Math.PI;   // 部屋の中（-z）を向く
+  return g;
+}
+
 export function createShowroomShell({ wallColor = '#f3f2ee', floorColor = '#c9c7c1', entryColor, pattern = 'plain', entry = {}, partition = 'none', closed = false } = {}) {
   const root = new THREE.Group();
   root.name = '部屋';
@@ -330,6 +400,8 @@ export function createShowroomShell({ wallColor = '#f3f2ee', floorColor = '#c9c7
   const roof = new THREE.Mesh(planGeo(H, T), roofMat);
   roof.name = '天井';
   root.add(roof);
+  const panel = createShowroomPanel();
+  root.add(panel);
   let part = null;
   const u = root.userData;
   u.closed = closed;
@@ -355,7 +427,9 @@ export function createShowroomShell({ wallColor = '#f3f2ee', floorColor = '#c9c7
     camera.getWorldPosition(p); root.worldToLocal(p);
     SHOWROOM_WALLS.forEach((w, i) => { u.wallShown[w.key] = walls[i].visible = u.closed || (p.x - w.a[0]) * w.n[0] + (p.z - w.a[1]) * w.n[1] > 0; });
     roof.visible = u.closed || p.y < H;
+    panel.visible = u.wallShown.front;
   };
+  u.panel = panel;
   u.setWallColor(wallColor);
   u.setFloor(pattern, entry);
   if (entryColor) u.setEntryColor(entryColor);

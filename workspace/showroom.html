@@ -152,7 +152,7 @@
 import * as THREE from 'three';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SHOWROOM_STYLES, SHOWROOM_PARTITIONS, showroomStyle, createShowroomShell, createShowroomKagu, updateShowroomKagu } from '../landmark/showroom.js';
+import { SHOWROOM_STYLES, SHOWROOM_PARTITIONS, SHOWROOM_WALL_COLORS, SHOWROOM_FLOOR_COLORS, SHOWROOM_LIGHT, showroomStyle, createShowroomShell, createShowroomKagu, updateShowroomKagu } from '../landmark/showroom.js';
 (function() {
 
 const canvas = document.getElementById('eb-canvas');
@@ -172,7 +172,7 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 
-scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+const amb = new THREE.AmbientLight(0xffffff, 1.5); scene.add(amb);
 const sun = new THREE.DirectionalLight(0xfff8f0, 1.7); sun.position.set(3,9,4.5); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias=-0.0005; sun.shadow.normalBias=0.02; scene.add(sun);
 const fill = new THREE.DirectionalLight(0xd0e0ff, 0.6); fill.position.set(-4,2,-3); scene.add(fill);
 
@@ -277,7 +277,7 @@ window.addEventListener("touchend",()=>{dragging=false;partUp();});
 window.addEventListener("touchmove",e=>{if(partMove(e.touches[0].clientX,e.touches[0].clientY,{}))return;if(!dragging)return;theta-=(e.touches[0].clientX-prevX)*0.007;phi=Math.max(-0.2,Math.min(1.55,phi+(e.touches[0].clientY-prevY)*0.007));prevX=e.touches[0].clientX;prevY=e.touches[0].clientY;updateCam();},{passive:true});
 canvas.addEventListener("wheel",e=>{R_val=Math.max(0.3,Math.min(30,R_val*Math.exp(e.deltaY*0.001)));updateCam();},{passive:true});
 
-let wireframe=false, shell=null;
+let wireframe=false, shell=null, clickHook=null, hoverHook=null;   // clickHook / hoverHook：パーツより先に見る（モデルルームのスイッチパネル）
 const wfBtn=document.getElementById('wf-btn');
 function applyWireframe(obj){
   obj.traverse(o=>{
@@ -702,6 +702,7 @@ function resetStructure(r){
 // パーツを直接ドラッグ
 function partDown(x,y,e){
   if(vtxMode)return vtxDown(x,y,e);
+  if(clickHook&&clickHook(x,y))return true;
   const h=pickPart(x,y);
   if(!h)return false;
   const u=unitOf(h.mesh);
@@ -750,7 +751,7 @@ function partUp(){
 function partHover(x,y){
   if(vtxMode){canvas.style.cursor=vtxPick(x,y)>=0?'pointer':'';return;}
   if(tc.axis){canvas.style.cursor='';return;}
-  canvas.style.cursor=pickPart(x,y)?'grab':'';
+  canvas.style.cursor=hoverHook&&hoverHook(x,y)?'pointer':pickPart(x,y)?'grab':'';
 }
 
 // ===== 動かしたパーツの一覧 =====
@@ -1336,7 +1337,44 @@ function setRoomColor(c){
   Object.assign(roomColor,{wall:c.wall||roomColor.wall,floor:c.floor||roomColor.floor,entry:c.entry||roomColor.entry});
   shell.userData.setWallColor(roomColor.wall); shell.userData.setFloorColor(roomColor.floor); shell.userData.setEntryColor(roomColor.entry);
   $('wall-color').value=roomColor.wall; $('floor-color').value=roomColor.floor; $('entry-color').value=roomColor.entry;
+  syncPanel();
 }
+// ── スイッチパネル（入ってすぐ左の壁）：壁・床はスタイルの色 → 用意した色の順に回す。暖かさ・明るさは 5 段（真ん中がふだん）
+const light={warm:2,bright:2};
+function applyLight(){
+  const c=new THREE.Color(SHOWROOM_LIGHT.warm[light.warm]), k=SHOWROOM_LIGHT.bright[light.bright];
+  amb.color.copy(c); amb.intensity=1.5*k;
+  sun.color.copy(c).lerp(new THREE.Color(0xfff8f0),0.3); sun.intensity=1.7*k;
+  fill.intensity=0.6*k;
+  syncPanel();
+}
+function syncPanel(){ if(shell) shell.userData.panel.userData.setState({wall:roomColor.wall,floor:roomColor.floor,warm:light.warm,bright:light.bright,tidy}); }
+function cycleColor(key,list){
+  const own=key==='wall'?showroomStyle(styleId).wall:showroomStyle(styleId).floor;
+  const all=[own,...list.filter(c=>c.toLowerCase()!==own.toLowerCase())];
+  const i=all.findIndex(c=>c.toLowerCase()===roomColor[key].toLowerCase());
+  setRoomColor({[key]:all[(i+1)%all.length]});
+  if(sharedColor)sharedColor={...roomColor};
+}
+function panelHit(x,y){
+  if(!shell||!shell.userData.panel.visible)return null;
+  castAt(x,y);
+  const h=ray.intersectObjects(shell.userData.panel.userData.keys,false)[0];
+  if(!h)return null;
+  const f=ray.intersectObjects(allMeshes,true).find(q=>q.object.isMesh&&q.object.visible);
+  if(f&&f.distance<h.distance)return null;   // 手前に家具がある
+  return shell.userData.panel.userData.press(h.object);
+}
+hoverHook=(x,y)=>!!panelHit(x,y);
+clickHook=(x,y)=>{
+  const p=panelHit(x,y);
+  if(!p)return false;
+  if(p.key==='wall')cycleColor('wall',SHOWROOM_WALL_COLORS);
+  else if(p.key==='floor')cycleColor('floor',SHOWROOM_FLOOR_COLORS);
+  else if(p.key==='tidy')$('room-tidy').click();
+  else {light[p.key]=Math.max(0,Math.min(4,light[p.key]+p.dir));applyLight();}
+  return true;
+};
 const styleColor=st=>({wall:st.wall,floor:st.floor,entry:st.entry.color});
 function setStyle(id){
   const st=showroomStyle(id);
@@ -1383,7 +1421,7 @@ $('room-part').addEventListener('click',()=>{
   partition=SHOWROOM_PARTITIONS[(SHOWROOM_PARTITIONS.indexOf(partition)+1)%SHOWROOM_PARTITIONS.length];
   shell.userData.setPartition(partition); applyWireframe(shell); $('room-part').textContent='玄関の仕切り：'+PART_NAME[partition];
 });
-$('room-tidy').addEventListener('click',()=>{tidy=!tidy;$('room-tidy').classList.toggle('on',tidy);if(tidy)selectParts([]);});
+$('room-tidy').addEventListener('click',()=>{tidy=!tidy;$('room-tidy').classList.toggle('on',tidy);if(tidy)selectParts([]);syncPanel();});
 const setClosed=on=>{closedRoom=on;shell.userData.setClosed(on);$('room-closed').classList.toggle('on',on);};
 $('room-closed').addEventListener('click',()=>setClosed(!closedRoom));
 const view=(t,p,r,x,y,z,fov,closed)=>{theta=t;phi=p;R_val=r;tgt.set(x,y,z);camera.fov=fov;camera.updateProjectionMatrix();updateCam();setClosed(closed);};
