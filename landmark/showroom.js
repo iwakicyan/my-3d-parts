@@ -502,7 +502,7 @@ export function showroomDoorPoints(pad = 0) {
   return [[l, 0], [r, 0], [r, h - c], [r - c, h], [l + c, h], [l, h - c]].map(p => new THREE.Vector2(...p));
 }
 // 外観だけ（軽い）：外形の箱＋黒い出入口＋表札。中は室内として別に作る（createShowroom）
-//   curtain を渡すと、出入口にその色のカーテン（ひだのある布と棒）を掛ける（角を落とした上の部分は黒いまま）。外から見る出入口だけ
+//   curtain を渡すと、出入口にその色のカーテン（ひだのある布と棒。右半分をちょっとめくった形）を掛ける。外から見る出入口だけ
 //   userData.door = 黒い出入口のメッシュ（外の壁の面より少し手前、+z 向き。カーテンはその子）、userData.footprint = 外形の半分の幅
 export function createShowroomExterior({ name, color = '#f1efe9', curtain } = {}) {
   const g = new THREE.Group();
@@ -520,20 +520,51 @@ export function createShowroomExterior({ name, color = '#f1efe9', curtain } = {}
   return g;
 }
 
-// 出入口のカーテン（door の子。door の面から手前へ）：棒の高さは角を落とし始めるところ、裾は床から少し上。縦のひだはジグザグ
+// 出入口のカーテン（door の子。door の面から手前へ）：棒は出入口の上端、布は上端から床まで（上の角を落とした所は外の壁に掛かる）
+//   左半分はまっすぐ垂らし、右半分は右の縁の低いところ（TIE）でまとめて、ちょっとめくった形。めくれた所から奥の黒い出入口が見える
+//   ひだは縦のジグザグ（z の出っ張り）
 function createDoorCurtain(c) {
   const g = new THREE.Group();
   g.name = 'カーテン';
-  const w = DOOR.w * 0.96, top = DOOR.h - DOOR.cut, bottom = 0.03, folds = 9, amp = 0.025;
-  const geo = new THREE.PlaneGeometry(w, top - bottom, folds * 2, 1).translate(DOOR.x, (top + bottom) / 2, 0);
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) pos.setZ(i, 0.03 + (Math.round((pos.getX(i) - DOOR.x + w / 2) / (w / (folds * 2))) % 2 ? amp : 0));
-  const cloth = new THREE.Mesh(geo.toNonIndexed(), new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide }));
-  cloth.geometry.computeVertexNormals();   // 面ごとに平ら → ひだが見える
-  cloth.name = 'カーテンの布';
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, DOOR.w + 0.04, 6).rotateZ(Math.PI / 2).translate(DOOR.x, top + 0.01, 0.04), new THREE.MeshLambertMaterial({ color: '#5a5e66' }));
+  const L = DOOR.x - DOOR.w / 2, R = DOOR.x + DOOR.w / 2, M = DOOR.x, top = DOOR.h, Z = 0.03, AMP = 0.025;
+  const TIE = top * 0.38;            // 右半分をまとめる高さ
+  const TIE_W = 0.04, FOOT_W = 0.14;  // まとめた所・裾での右半分の幅
+  const mat = new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide });
+  // 格子 cols × rows の点 f(i, j) → [x, y, z] から布を作る（面ごとに平ら）
+  const sheet = (cols, rows, f) => {
+    const v = [], idx = [];
+    for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) v.push(...f(i, j));
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const a = j * (cols + 1) + i, b = a + 1, d = a + cols + 1, e = d + 1;
+      idx.push(a, d, b, b, d, e);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+    geo.setIndex(idx);
+    const ng = geo.toNonIndexed(); ng.computeVertexNormals();
+    return new THREE.Mesh(ng, mat);
+  };
+  // 左半分：まっすぐ
+  const LC = 8;
+  const left = sheet(LC, 1, (i, j) => [L + (M - L) * i / LC, j ? 0 : top, Z + (i % 2) * AMP]);
+  // 右半分：上は M〜R に広がり、TIE で右の縁に寄せてまとめ、その下は細く垂れて裾で少し広がる
+  const RC = 8, UP = 10, DN = 4;
+  const right = sheet(RC, UP + DN, (i, j) => {
+    const u = i / RC, fold = (i % 2) * AMP;
+    if (j <= UP) {
+      const t = j / UP, k = Math.pow(t, 1.6);        // 上から TIE まで。下ほど強く寄せる
+      const x0 = M + (R - M) * u, x1 = R - TIE_W * (1 - u);
+      const y = top + (TIE - top) * t;
+      return [x0 + (x1 - x0) * k, y, Z + fold * (1 - 0.5 * k) + 0.03 * k];   // まとめた所は少し手前にふくらむ
+    }
+    const t = (j - UP) / DN;
+    const w = TIE_W + (FOOT_W - TIE_W) * t;
+    return [R - w * (1 - u), TIE * (1 - t), Z + fold * 0.5 + 0.03 * (1 - t)];
+  });
+  left.name = right.name = 'カーテンの布';
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, DOOR.w + 0.06, 6).rotateZ(Math.PI / 2).translate(DOOR.x, top + 0.01, 0.04), new THREE.MeshLambertMaterial({ color: '#5a5e66' }));
   rod.name = 'カーテンの棒';
-  g.add(cloth, rod);
+  g.add(left, right, rod);
   return g;
 }
 
