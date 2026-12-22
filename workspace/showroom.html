@@ -1359,15 +1359,15 @@ function openSwatches(key,list,x,y){
   const all=[own,...list.filter(c=>c.toLowerCase()!==own.toLowerCase())];
   const pick=c=>{setRoomColor({[key]:c});if(sharedColor)sharedColor={...roomColor};show();};
   const show=()=>{
-    swatchBox.innerHTML=`<div style="margin:0 2px 6px;font-weight:bold">${key==='wall'?'壁':'床'}の色</div>`;
+    swatchBox.innerHTML=`<div style="margin:0 2px 6px;font-weight:bold">${key==='wall'?'WALL':'FLOOR'}</div>`;
     const row=document.createElement('div'); row.style.cssText='display:grid;grid-template-columns:repeat(4,28px);gap:6px';
     all.forEach((c,i)=>{
       const b=document.createElement('button'); const on=c.toLowerCase()===roomColor[key].toLowerCase();
-      b.title=i?c:c+'（この部屋のもとの色）';
+      b.title=i?c:c+'（original）';
       b.style.cssText=`width:28px;height:28px;border-radius:6px;cursor:pointer;background:${c};border:${on?'3px solid #3a7bd5':'1px solid #ccc'}`;
       b.addEventListener('click',()=>pick(c)); row.appendChild(b);
     });
-    const any=document.createElement('input'); any.type='color'; any.value=roomColor[key]; any.title='好きな色';
+    const any=document.createElement('input'); any.type='color'; any.value=roomColor[key]; any.title='custom';
     any.style.cssText='width:28px;height:28px;padding:0;border:1px solid #ccc;border-radius:6px;cursor:pointer';
     any.addEventListener('input',()=>{setRoomColor({[key]:any.value});if(sharedColor)sharedColor={...roomColor};});
     row.appendChild(any); swatchBox.appendChild(row);
