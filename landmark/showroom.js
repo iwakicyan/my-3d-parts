@@ -502,8 +502,9 @@ export function showroomDoorPoints(pad = 0) {
   return [[l, 0], [r, 0], [r, h - c], [r - c, h], [l + c, h], [l, h - c]].map(p => new THREE.Vector2(...p));
 }
 // 外観だけ（軽い）：外形の箱＋黒い出入口＋表札。中は室内として別に作る（createShowroom）
-//   userData.door = 黒い出入口のメッシュ（外の壁の面より少し手前、+z 向き）、userData.footprint = 外形の半分の幅
-export function createShowroomExterior({ name, color = '#f1efe9' } = {}) {
+//   curtain を渡すと、出入口にその色のカーテン（ひだのある布と棒）を掛ける（角を落とした上の部分は黒いまま）。外から見る出入口だけ
+//   userData.door = 黒い出入口のメッシュ（外の壁の面より少し手前、+z 向き。カーテンはその子）、userData.footprint = 外形の半分の幅
+export function createShowroomExterior({ name, color = '#f1efe9', curtain } = {}) {
   const g = new THREE.Group();
   g.name = 'モデルルームの外観';
   const body = new THREE.Mesh(planGeo(-0.1, H + T + 0.1), new THREE.MeshLambertMaterial({ color }));
@@ -512,9 +513,27 @@ export function createShowroomExterior({ name, color = '#f1efe9' } = {}) {
   door.name = '出入口';
   door.position.z = O + T + 0.01;
   g.add(body, door);
+  if (curtain) door.add(createDoorCurtain(curtain));
   if (name) g.add(createShowroomNameplate(name));
   g.userData.door = door;
   g.userData.footprint = { halfW: O + T, halfD: O + T };
+  return g;
+}
+
+// 出入口のカーテン（door の子。door の面から手前へ）：棒の高さは角を落とし始めるところ、裾は床から少し上。縦のひだはジグザグ
+function createDoorCurtain(c) {
+  const g = new THREE.Group();
+  g.name = 'カーテン';
+  const w = DOOR.w * 0.96, top = DOOR.h - DOOR.cut, bottom = 0.03, folds = 9, amp = 0.025;
+  const geo = new THREE.PlaneGeometry(w, top - bottom, folds * 2, 1).translate(DOOR.x, (top + bottom) / 2, 0);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) pos.setZ(i, 0.03 + (Math.round((pos.getX(i) - DOOR.x + w / 2) / (w / (folds * 2))) % 2 ? amp : 0));
+  const cloth = new THREE.Mesh(geo.toNonIndexed(), new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide }));
+  cloth.geometry.computeVertexNormals();   // 面ごとに平ら → ひだが見える
+  cloth.name = 'カーテンの布';
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, DOOR.w + 0.04, 6).rotateZ(Math.PI / 2).translate(DOOR.x, top + 0.01, 0.04), new THREE.MeshLambertMaterial({ color: '#5a5e66' }));
+  rod.name = 'カーテンの棒';
+  g.add(cloth, rod);
   return g;
 }
 
