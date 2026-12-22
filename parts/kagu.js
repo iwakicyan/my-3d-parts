@@ -136,7 +136,7 @@ export const KAGU = {
       k.s(w * 0.3, w * 0.16, y + 0.09, l * 0.2, cover, [1, 0.42, 1.1], 0, [0, 1, 0]);
     }
   } },
-  bunk: { n: '二段ベッド', f(k, { w = 0.95, l = 2, h = 1.65, c = PALE, covers = ['#6d9bc3', '#e58f7b'] }) {
+  bunk: { n: '二段ベッド', f(k, { w = 0.95, l = 2, h = 1.65, c = PALE, covers = ['#6d9bc3', '#e58f7b'], ladder = 1 }) {   // ladder：はしごを付ける側（1 で +x、-1 で -x）
     k.legs(w, l, h, 0.07, c);
     [0.25, 1.1].forEach((y, i) => {
       k.b(w, 0.1, l, 0, y, 0, c); k.b(w - 0.1, 0.12, l - 0.1, 0, y + 0.1, 0, WHITE);
@@ -144,8 +144,8 @@ export const KAGU = {
       k.b(w * 0.65, 0.08, 0.3, 0, y + 0.22, -l / 2 + 0.28, '#ffffff');
     });
     for (const s of [-1, 1]) k.b(0.03, 0.08, l, s * (w / 2 - 0.02), 1.5, 0, c);
-    for (let i = 0; i < 4; i++) k.b(0.03, 0.04, 0.4, w / 2 + 0.02, 0.35 + i * 0.3, l / 2 - 0.3, WOOD);   // はしご
-    for (const s of [-1, 1]) k.b(0.03, 1.5, 0.04, w / 2 + 0.02, 0, l / 2 - 0.3 + s * 0.2, WOOD);
+    for (let i = 0; i < 4; i++) k.b(0.03, 0.04, 0.4, ladder * (w / 2 + 0.02), 0.35 + i * 0.3, l / 2 - 0.3, WOOD);   // はしご
+    for (const s of [-1, 1]) k.b(0.03, 1.5, 0.04, ladder * (w / 2 + 0.02), 0, l / 2 - 0.3 + s * 0.2, WOOD);
   } },
   charpai: { n: 'チャールパーイー', f(k, { w = 0.95, l = 1.85, c = DARK, net = '#e6d3a8', cover = '#d6553f' }) {
     k.legs(w, l, 0.45, 0.07, c);

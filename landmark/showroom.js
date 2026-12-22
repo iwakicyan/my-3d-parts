@@ -228,7 +228,7 @@ export const SHOWROOM_STYLES = [
     note: 'こたつと二段ベッドと部屋干し。1.5 部屋に全部ある', wall: '#ece5d3', floor: '#b9b982', pattern: 'tatami',
     entry: { color: '#96897c', pattern: 'tile', n: 22, sill: '#8a6242' },
     items: [
-      ['bunk', -1.42, -1.94, 90, {}], ['kotatsu', -0.65, -0.45, 0, {}],
+      ['bunk', -1.42, -1.94, 90, { ladder: -1 }], ['kotatsu', -0.65, -0.45, 0, {}],
       ['zabuton', -0.65, 0.55, 5, {}], ['zabuton', 0.48, -0.5, 0, { c: '#c77f77' }], ['zabuton', -0.7, -1.18, 0, { c: '#a9a56a' }],
       ['cabinet', -2.23, -0.45, 90, { w: 1.3, h: 0.45, c: '#8a6242', door: '#a3785a' }], ['tv', -2.25, -0.5, 90, { w: 0.95, on: '#7fc0d8' }, 'o'],
       ['futon', -1.92, 0.95, 90, {}],
