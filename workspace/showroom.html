@@ -77,7 +77,8 @@
   <div id="drag-tools">
     <button id="wf-btn" title="ワイヤーフレーム表示の切り替え（W）">🔲 ワイヤーフレーム</button>
     <div class="sec">
-      <div class="sec-title">部屋</div>
+      <button class="sec-toggle" id="room-toggle">▾ 部屋</button>
+      <div id="room-body" style="display:contents">
       <label class="color-row">壁の色<input type="color" id="wall-color"></label>
       <label class="color-row">床の色<input type="color" id="floor-color"></label>
       <label class="color-row">玄関の床<input type="color" id="entry-color"></label>
@@ -86,6 +87,7 @@
       <button id="room-part">玄関の仕切り：なし</button>
       <button id="room-tidy" title="散らかっているものを隠す">🧹 片づける</button>
       <button id="room-closed" title="手前の壁と天井も出す">🧱 壁を全部出す</button>
+      </div>
     </div>
     <div class="sec">
       <div class="sec-title">モード</div>
@@ -1299,6 +1301,11 @@ function showLastSave(){
 }
 const saveToggle=document.getElementById('save-toggle'), saveBody=document.getElementById('save-body');
 saveToggle.addEventListener('click',()=>{saveBody.hidden=!saveBody.hidden;saveToggle.textContent=(saveBody.hidden?'▸':'▾')+' 保存・読み込み';});
+// 「部屋」の欄もたためる（下の保存が押せなくなるとき用）。開け閉めはブラウザに覚えておく
+const roomToggle=document.getElementById('room-toggle'), roomBody=document.getElementById('room-body');
+function setRoomOpen(open){roomBody.style.display=open?'contents':'none';roomToggle.textContent=(open?'▾':'▸')+' 部屋';try{localStorage.setItem('showroom-room-open',open?'1':'0');}catch(e){}}
+roomToggle.addEventListener('click',()=>setRoomOpen(roomBody.style.display==='none'));
+try{if(localStorage.getItem('showroom-room-open')==='0')setRoomOpen(false);}catch(e){}
 const hasSave=()=>!!localStorage.getItem(SAVE_KEY);
 document.getElementById('save-btn').addEventListener('click',saveLayout);
 document.getElementById('load-btn').addEventListener('click',loadLayout);
