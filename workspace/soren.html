@@ -149,10 +149,13 @@ function resize() {
 }
 
 scene.add(new THREE.AmbientLight(0xffffff, 0.3));
-const sun = new THREE.DirectionalLight(0xfff8f0, 0.6); sun.position.set(5,8,4); sun.castShadow=true; scene.add(sun);
+// Soren を大きくしたので、光は同じ向きで遠くに置き、影の範囲も広げる
+const SOREN_SCALE=2;
+const sun = new THREE.DirectionalLight(0xfff8f0, 0.6); sun.position.set(5,8,4).multiplyScalar(2.5); sun.castShadow=true; scene.add(sun);
+Object.assign(sun.shadow.camera,{left:-15,right:15,top:15,bottom:-15,far:80}); sun.shadow.mapSize.set(2048,2048);
 const fill = new THREE.DirectionalLight(0xd0e0ff, 0.4); fill.position.set(-4,2,-3); scene.add(fill);
 
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(40,40), new THREE.MeshPhongMaterial({color:0xc8ccc8}));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(80,80), new THREE.MeshPhongMaterial({color:0xc8ccc8}));
 ground.rotation.x=-Math.PI/2; ground.position.y=-5; ground.receiveShadow=true; scene.add(ground);
 
 const allMeshes=[];
@@ -255,8 +258,8 @@ const axNegGeo=new THREE.BufferGeometry();
 axNegGeo.setAttribute('position',new THREE.Float32BufferAttribute(negV,3));
 scene.add(new THREE.Points(axNegGeo,new THREE.PointsMaterial({color:0x5070D0,size:4,sizeAttenuation:false})));
 
-let dragging=false,prevX=0,prevY=0,theta=0.5,phi=0.3,R_val=22.0;
-const tgt=new THREE.Vector3(0,0,0);
+let dragging=false,prevX=0,prevY=0,theta=0.5,phi=0.3,R_val=40.0;   // 大きくした Soren が全部入る距離
+const tgt=new THREE.Vector3(0,4,0);   // 体のまん中あたりを見る
 const updateCam=()=>{
   camera.position.set(tgt.x+R_val*Math.sin(theta)*Math.cos(phi),tgt.y+R_val*Math.sin(phi),tgt.z+R_val*Math.cos(theta)*Math.cos(phi));
   camera.lookAt(tgt);
@@ -288,7 +291,7 @@ window.addEventListener("mousemove",e=>{if(panning){panBy(e.clientX-prevX,e.clie
 canvas.addEventListener("touchstart",e=>{if(tc.dragging||tc.axis)return;if(partDown(e.touches[0].clientX,e.touches[0].clientY,{}))return;dragging=true;prevX=e.touches[0].clientX;prevY=e.touches[0].clientY;},{passive:true});
 window.addEventListener("touchend",()=>{dragging=false;partUp();});
 window.addEventListener("touchmove",e=>{if(partMove(e.touches[0].clientX,e.touches[0].clientY,{}))return;if(!dragging)return;theta-=(e.touches[0].clientX-prevX)*0.007;phi=Math.max(0.05,Math.min(1.2,phi+(e.touches[0].clientY-prevY)*0.007));prevX=e.touches[0].clientX;prevY=e.touches[0].clientY;updateCam();},{passive:true});
-canvas.addEventListener("wheel",e=>{R_val=Math.max(6,Math.min(60,R_val+e.deltaY*0.02));updateCam();},{passive:true});
+canvas.addEventListener("wheel",e=>{R_val=Math.max(4,Math.min(110,R_val+e.deltaY*0.03));updateCam();},{passive:true});
 
 let wireframe=false;
 const wfBtn=document.getElementById('wf-btn');
@@ -1337,6 +1340,7 @@ function createSoren(){
     eye:0xe0f5ee, eyeTop:0xc3ea96, line:0x24262b};
   const OUT=0.028, GLOW=0.5;   // 輪郭線の太さ・自発光（色に対する割合）
   const root=new THREE.Group(); root.name='Soren'; root.position.y=-5;
+  root.scale.setScalar(SOREN_SCALE);   // 寄って見られるように全体を大きく（保存はパーツの root の中での位置なので、ここを変えても配置は崩れない）
 
   const lineMat=new THREE.MeshBasicMaterial({color:C.line,side:THREE.BackSide});
   lineMat.onBeforeCompile=s=>{
@@ -1432,7 +1436,7 @@ function createSoren(){
   const surfZ=(rows,x,y)=>{const r=rowAt(rows,y);return (r[2]+r[3])/2+(r[3]-r[2])/2*Math.sqrt(Math.max(0,1-(x/r[1])**2));};
   const skin=lambert(C.skin), green=lambert(C.green), white=lambert(C.white), blue=lambert(C.blue);
   add(loft(HEAD,18,{topY:15,botY:143}),skin,'頭');
-  add(loft([[132,15,846,890],[150,15,847,891],[166,20,844,897],[178,24,840,896]],10),skin,'首');
+  add(loft([[132,15,846,890],[150,15,847,891],[166,20,844,897],[178,24,840,896]],8),skin,'首');
 
   // 顔のパーツ：頭の表面から lift px 浮かせた板。上の線と下の線（同じ点数）の間を張る
   const strip=(top,bot,lift,K=4)=>{   // K=上の線と下の線の間の分割数
@@ -1532,13 +1536,13 @@ function createSoren(){
   for(const s of [-1,1]){
     const n=s<0?'右':'左';
     // 腕（T ポーズ）：そでは白い筒、先は指のない細い手
-    add(sweep([[s*66,187,862,17,17],[s*100,188,862,18,18],[s*142,189,862,17.5,17.5]],10,1,[0,0,1]),white,n+'そで');
-    add(sweep([[s*134,189,862,15.5,15.5],[s*160,190,862,15.5,15],[s*190,192,862,13.5,12.5],[s*214,194,862,10.5,9.5],[s*227,195,862,6,5.5]],10,2,[0,0,1]),skin,n+'うで');
+    add(sweep([[s*66,187,862,17,17],[s*100,188,862,18,18],[s*142,189,862,17.5,17.5]],8,1,[0,0,1]),white,n+'そで');
+    add(sweep([[s*134,189,862,15.5,15.5],[s*160,190,862,15.5,15],[s*190,192,862,13.5,12.5],[s*214,194,862,10.5,9.5],[s*227,195,862,6,5.5]],8,2,[0,0,1]),skin,n+'うで');
     // ズボンと、すそからのぞく白
-    add(loft([[372,33,830,906,s*49],[410,32,829,906,s*49.5],[440,29,831,905,s*49.5],[474,26,834,903,s*49.5]],14,{botY:470}),green,n+'ズボン');
-    add(loft([[466,25,836,901,s*49.8],[479,25.4,835,902,s*50]],14,{botY:476}),white,n+'ズボンのすそ');
+    add(loft([[372,33,830,906,s*49],[410,32,829,906,s*49.5],[440,29,831,905,s*49.5],[474,26,834,903,s*49.5]],12,{botY:470}),green,n+'ズボン');
+    add(loft([[466,25,836,901,s*49.8],[479,25.4,835,902,s*50]],12,{botY:476}),white,n+'ズボンのすそ');
     // 脚：外がわはまっすぐ、内がわだけ細くなって、足先は丸くとじる
-    add(loft([[470,23,839,899,s*51.5],[500,23,840,898,s*53.5],[530,21.5,840,894,s*56],[560,18.5,841,889,s*59],[585,14.5,843,882,s*62.5],[599,12,845,879,s*64]],12,{botY:606}),skin,n+'あし');
+    add(loft([[470,23,839,899,s*51.5],[500,23,840,898,s*53.5],[530,21.5,840,894,s*56],[560,18.5,841,889,s*59],[585,14.5,843,882,s*62.5],[599,12,845,879,s*64]],10,{botY:606}),skin,n+'あし');
   }
 
   // リボン：結び目と、前へ少し浮いて下がるたれ。たれにしずくの模様
