@@ -36,6 +36,10 @@
 #drag-tools [hidden] { display: none; }
 #drag-tools .sec-toggle { background: none; border: none; padding: 0 2px; font-size: 10px; color: #999; font-weight: bold; letter-spacing: 0.05em; }
 #eb-label .part.grp { font-weight: bold; }
+#eb-label .folder { cursor: pointer; padding: 0 4px; color: #777; font-weight: bold; white-space: nowrap; border-radius: 4px; }
+#eb-label .folder:hover { background: #eef1f4; }
+#eb-label .folder .cnt { color: #bbb; font-weight: normal; font-size: 10px; margin-left: 3px; }
+#eb-label .folder-body.closed { display: none; }
 #eb-label .hud-tools { display: flex; gap: 4px; margin-top: 4px; }
 #eb-label .hud-tools button { flex: 1; background: #eef1f4; border: none; border-radius: 6px; padding: 3px 0; font-size: 11px; cursor: pointer; color: #444; white-space: nowrap; }
 #eb-label .hud-tools button:disabled { opacity: 0.4; cursor: default; }
@@ -188,18 +192,40 @@ function numberParts(root){
   root.userData.numbered=true;
 }
 const partLabel=o=>getLabel(o)+(o.userData.no?' #'+o.userData.no:'');
-function hudRows(obj,depth){
-  return obj.children.filter(isPart).map(c=>{
+function hudRows(obj,depth,list=obj.children.filter(isPart)){
+  return list.map(c=>{
     const pad=`style="padding-left:${6+depth*10}px"`;
     if(c.isGroup)return `<div class="part grp" data-uuid="${c.uuid}" ${pad}>▣ ${partLabel(c)}</div>`+hudRows(c,depth+1);
     return `<div class="part" data-uuid="${c.uuid}" ${pad}>- ${partLabel(c)}</div>`;
+  }).join('');
+}
+// 一覧のフォルダ：見やすくするための表示だけの仕分け（パーツの親子・グループは変えない）。名前で決める。グループは中の最初のパーツのフォルダに入れる
+const FOLDERS=[
+  ['頭',n=>/^(頭|首|口)$|^[右左]目|まつげ|まゆ|耳/.test(n)],
+  ['髪',n=>/髪|巻き毛|はね/.test(n)],
+  ['胴',n=>/^うしろのすそ|ワンピース|ケープ|リボン/.test(n)],
+  ['腕',n=>/そで|うで/.test(n)],
+  ['脚',n=>/ズボン|あし/.test(n)],
+];
+const folderOf=o=>{
+  const leaf=o.isGroup?leavesOf(o)[0]:o; const n=leaf?leaf.name:'';
+  const f=FOLDERS.find(([,t])=>t(n)); return f?f[0]:'その他';
+};
+const closedFolders=new Set();
+function folderRows(root){
+  const parts=root.children.filter(isPart), names=[...FOLDERS.map(f=>f[0]),'その他'];
+  return names.map(f=>{
+    const inF=parts.filter(c=>folderOf(c)===f); if(!inF.length)return '';
+    const shut=closedFolders.has(f);
+    const body=hudRows(root,1,inF);
+    return `<div class="folder" data-folder="${f}">${shut?'▸':'▾'} 📁 ${f}<span class="cnt">${inF.length}</span></div><div class="folder-body${shut?' closed':''}" data-folder="${f}">${body}</div>`;
   }).join('');
 }
 function updateHUD(){
   _hudCount=allMeshes.length;
   hudList.innerHTML=allMeshes.length
     ?allMeshes.map(m=>{
-      if(m.isGroup&&m.children.length){numberParts(m);return `· ${getLabel(m)}`+hudRows(m,0);}
+      if(m.isGroup&&m.children.length){numberParts(m);return `· ${getLabel(m)}`+folderRows(m);}
       return `<div class="part" data-uuid="${m.uuid}">· ${getLabel(m)}</div>`;
     }).join('')
     :'<span style="color:#ccc">（なし）</span>';
@@ -207,6 +233,13 @@ function updateHUD(){
 }
 // 行をクリックで選ぶ。Shift / ⌘ / Ctrl を押しながらで選択に足す・外す
 hudList.addEventListener('click',e=>{
+  const fd=e.target.closest('.folder');
+  if(fd){   // フォルダの行：開く・閉じる
+    const f=fd.dataset.folder, body=hudList.querySelector(`.folder-body[data-folder="${f}"]`);
+    if(closedFolders.has(f))closedFolders.delete(f);else closedFolders.add(f);
+    const shut=closedFolders.has(f); body.classList.toggle('closed',shut); fd.firstChild.textContent=(shut?'▸':'▾')+' 📁 '+f;
+    return;
+  }
   const el=e.target.closest('.part'); if(!el)return;
   const m=scene.getObjectByProperty('uuid',el.dataset.uuid);
   if(!m)return;
@@ -486,6 +519,9 @@ function markHUD(){
     el.classList.toggle('mir',mids.has(el.dataset.uuid));
   });
   const el=hudList.querySelector('.part.sel');
+  // 閉じたフォルダの中のパーツを選んだら、そのフォルダを開く
+  const body=el&&el.closest('.folder-body.closed');
+  if(body){const f=body.dataset.folder;closedFolders.delete(f);body.classList.remove('closed');const fd=hudList.querySelector(`.folder[data-folder="${f}"]`);if(fd)fd.firstChild.textContent='▾ 📁 '+f;}
   if(el)el.scrollIntoView({block:'nearest'});
 }
 function updateGroupBtns(){
