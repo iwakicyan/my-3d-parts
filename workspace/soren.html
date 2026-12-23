@@ -66,7 +66,7 @@
       <button id="part-del" title="Delete / Backspace">🗑 削除</button>
     </div>
     <div class="hud-list" id="hud-list"><span style="color:#ccc">（なし）</span></div>
-    <div class="hud-hint" id="hud-hint" hidden>パーツか一覧をクリックで選択（Esc で解除）<br>Shift / ⌘ / Ctrl＋クリックで選択に足す・外す<br>一覧の上の ⧉ 複製（⌘/Ctrl+D）で選んだパーツ・グループを同じ位置に複製、🗑 削除（Delete）で消す（どちらも ⌘/Ctrl+Z で戻せる・左右対称 ON なら相手も一緒）<br>2つ以上選んで「グループ化」（⌘/Ctrl+G）・解除は ⌘/Ctrl+Shift+G<br>画面のクリックはグループごと、一覧からはグループの中の1つも選べる<br>矢印・輪・箱をドラッグでその軸だけ / パーツを直接ドラッグで自由に（途中から Shift で移動は上下だけ・回転は前後の軸）<br>右のボタン（G / R / S）でモードを切り替え<br>◆ 頂点編集（Tab / V）：選んだパーツの頂点が点で出る（見えている点は黒、パーツの向こうに隠れた点は薄いグレー）。点をクリックで選ぶ（Shift で足す・外す、Shift＋空いている所をドラッグで囲んで足す、A で全部・解除）。点を直接ドラッグか矢印で移動、R / S で選んだ頂点をまとめて回転・拡大縮小。左右対称 ON なら反対側の頂点も鏡写しに動く（真ん中の頂点は左右に動かない）。Tab か Esc でパーツの選択に戻る<br>🎨 で選んだパーツの色を変える<br>右の「保存・読み込み」を開くと保存のボタンが出る：💾 保存（⌘/Ctrl+S はいつでも）でブラウザに保存し、次に開いたとき自動で戻す / 📂 戻すで最後に保存した配置に戻す（保存より後の変更は消える） / 🗑 消すでブラウザの保存を消す / ⬇ ⬆ JSON で配置をファイルに書き出し・読み込み（別のブラウザへ持っていく用）。最後に保存した時刻はその下に出る<br>空いている所をドラッグで回転 / スクロールでズーム<br>右・中ボタンのドラッグ、または 🤚 視点移動（H）中の左ドラッグで視点を平行移動 / ⌖（F）で視点を最初に戻す</div>
+    <div class="hud-hint" id="hud-hint" hidden>パーツか一覧をクリックで選択（Esc で解除）<br>Shift / ⌘ / Ctrl＋クリックで選択に足す・外す<br>一覧の上の ⧉ 複製（⌘/Ctrl+D）で選んだパーツ・グループを同じ位置に複製、🗑 削除（Delete）で消す（どちらも ⌘/Ctrl+Z で戻せる・左右対称 ON なら相手も一緒）<br>2つ以上選んで「グループ化」（⌘/Ctrl+G）・解除は ⌘/Ctrl+Shift+G<br>画面のクリックはグループごと、一覧からはグループの中の1つも選べる<br>矢印・輪・箱をドラッグでその軸だけ / パーツを直接ドラッグで自由に（途中から Shift で移動は上下だけ・回転は前後の軸）<br>右のボタン（G / R / S）でモードを切り替え<br>◆ 頂点編集（Tab / V）：選んだパーツの頂点が点で出る（見えている点は黒、パーツの向こうに隠れた点は薄いグレー）。点をクリックで選ぶ（Shift で足す・外す、Shift＋空いている所をドラッグで囲んで足す、A で全部・解除）。点を直接ドラッグか矢印で移動、R / S で選んだ頂点をまとめて回転・拡大縮小。左右対称 ON なら反対側の頂点も鏡写しに動く（真ん中の頂点は左右に動かない）。Delete / Backspace（か 🗑 削除）で選んだ頂点を消し、あいた穴は自動でふさぐ（左右対称 ON なら相手も・⌘/Ctrl+Z で戻せる・保存に入る）。Tab か Esc でパーツの選択に戻る<br>🎨 で選んだパーツの色を変える<br>右の「保存・読み込み」を開くと保存のボタンが出る：💾 保存（⌘/Ctrl+S はいつでも）でブラウザに保存し、次に開いたとき自動で戻す / 📂 戻すで最後に保存した配置に戻す（保存より後の変更は消える） / 🗑 消すでブラウザの保存を消す / ⬇ ⬆ JSON で配置をファイルに書き出し・読み込み（別のブラウザへ持っていく用）。最後に保存した時刻はその下に出る<br>空いている所をドラッグで回転 / スクロールでズーム<br>右・中ボタンのドラッグ、または 🤚 視点移動（H）中の左ドラッグで視点を平行移動 / ⌖（F）で視点を最初に戻す</div>
   </div>
   <button id="hud-open" title="一覧を出す" hidden>▶ 一覧</button>
   <div id="drag-tools">
@@ -630,6 +630,7 @@ function setupLeafCopy(s,x,r,no){
   if(s.userData.origMat){x.material=s.userData.origMat;setPartColor(x,colorOf(s));}
   if(s.userData.origGeo){   // 頂点を動かしたパーツは、動かした形を自分用に写す
     const g=s.geometry; x.userData.origGeo=s.userData.origGeo; x.geometry=g.clone();
+    if(s.userData.delVerts)x.userData.delVerts=new Set(s.userData.delVerts);
     x.children.forEach(c=>{if(c.userData.outline&&c.geometry===g)c.geometry=x.geometry;});
   }
   const o=orig.get(s);
@@ -705,7 +706,7 @@ function deleteSelected(){
   showSaveStatus('削除しました（⌘/Ctrl+Z で戻す）');
 }
 dupBtn.addEventListener('click',duplicateSelected);
-delBtn.addEventListener('click',deleteSelected);
+delBtn.addEventListener('click',()=>{if(vtxMode)vtxDelete();else deleteSelected();});   // 頂点モードでは選んだ頂点を消す
 // root の組み立てを置いたときに戻す：削除したものを戻し、グループを解除し、複製を消し、パーツを元の親へ戻す（変形はそのまま）
 function resetStructure(r){
   const ls=leavesOf(r); if(ls.length)ensureOrig(ls[0]);
@@ -783,9 +784,9 @@ function offsets(){
     const col=colorOf(m);
     const color=col&&col!==hex(m.userData.origMat.color)?col:null;
     const copy=m.userData.isCopy?{copyOf:m.userData.copySrc}:{};
-    const verts=vertsDiff(m);
-    if(!copy.copyOf&&d.lengthSq()<1e-6&&rot.every(v=>v===0)&&sc.every(v=>v===1)&&!color&&!verts)return;
-    out.push({name:m.name,no:m.userData.no||0,...copy,dx:r2(d.x),dy:r2(d.y),dz:r2(d.z),rx:rot[0],ry:rot[1],rz:rot[2],sx:sc[0],sy:sc[1],sz:sc[2],...(color?{color}:{}),...(verts?{verts}:{})});
+    const verts=vertsDiff(m), del=delOf(m);
+    if(!copy.copyOf&&d.lengthSq()<1e-6&&rot.every(v=>v===0)&&sc.every(v=>v===1)&&!color&&!verts&&!del)return;
+    out.push({name:m.name,no:m.userData.no||0,...copy,dx:r2(d.x),dy:r2(d.y),dz:r2(d.z),rx:rot[0],ry:rot[1],rz:rot[2],sx:sc[0],sy:sc[1],sz:sc[2],...(color?{color}:{}),...(verts?{verts}:{}),...(del?{del}:{})});
   });
   return out;
 }
@@ -796,7 +797,7 @@ function updateDragList(){
       +((e.rx||e.ry||e.rz)?` / ${e.rx}°, ${e.ry}°, ${e.rz}°`:'')
       +((e.sx!==1||e.sy!==1||e.sz!==1)?` / ×${e.sx}, ${e.sy}, ${e.sz}`:'')
       +(e.color?` / <span style="color:${e.color}">■</span>${e.color}`:'')
-      +(e.verts?` / 頂点 ${e.verts.length} 個`:'')).join('<br>')
+      +(e.verts?` / 頂点 ${e.verts.length} 個`:'')+(e.del?` / 消した頂点 ${e.del.length} 個`:'')).join('<br>')
     :'<span style="color:#ccc">（なし）</span>';
   logToggle.textContent=`${logBody.hidden?'▸':'▾'} 動かしたパーツ（${o.length}）`;
 }
@@ -839,7 +840,8 @@ window.addEventListener('keydown',e=>{
   if(e.key==='Tab'||(k==='v'&&!e.metaKey&&!e.ctrlKey&&!e.altKey)){e.preventDefault();setVtxMode(!vtxMode);return;}
   if(vtxMode){
     // 頂点編集中はパーツの複製・削除・グループ化をしない
-    if(e.key==='Delete'||e.key==='Backspace'||((e.metaKey||e.ctrlKey)&&(k==='d'||k==='g'))){e.preventDefault();return;}
+    if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();vtxDelete();return;}   // 選んだ頂点を消して穴をふさぐ
+    if((e.metaKey||e.ctrlKey)&&(k==='d'||k==='g')){e.preventDefault();return;}
     if(k==='a'&&!e.metaKey&&!e.ctrlKey){e.preventDefault();vtxSelect(vSel.size===vPts.length?[]:vPts.map((_,i)=>i));return;}
     if(e.key==='Escape'){if(vSel.size)vtxSelect([]);else setVtxMode(false);return;}
   }
@@ -948,7 +950,7 @@ function resetPartGeo(m){
   const g0=m.userData.origGeo; if(!g0)return;
   const g=m.geometry;
   m.children.forEach(c=>{if(c.userData.outline&&c.geometry===g)c.geometry=g0;});
-  m.geometry=g0; g.dispose(); delete m.userData.origGeo;
+  m.geometry=g0; g.dispose(); delete m.userData.origGeo; delete m.userData.delVerts;
   syncOutlines(m);
 }
 // 本体と別の形（頂点をまとめてなめらかにした形）を持つ輪郭線（userData.smoothOutline）は、本体の今の形から作り直す
@@ -1000,6 +1002,91 @@ function setPartVerts(m,list){
   list.forEach(([i,x,y,z])=>{if(i<pa.count)pa.setXYZ(i,x,y,z);});
   geoChanged(m);
 }
+// ===== 頂点を消す =====
+// 頂点そのものは配列に残して（保存の頂点番号を変えないため）、その頂点を使う面を外す。あいた穴は新しくできた縁をたどって三角形でふさぐ
+//   もともと縁だった所（顔の板のふちなど）はふさがない。消した頂点は userData.delVerts（元の頂点番号の Set）、保存・JSON には del:[番号...]
+//   ふさぐ形は、そのときの頂点の位置を穴の平面に写して耳を切り落とす（ear clipping）。うまく切れない所は扇形でふさぐ
+function rebuildTopo(m){
+  const g0=m.userData.origGeo, del=m.userData.delVerts||new Set();
+  const n0=g0.attributes.position.count, I0=g0.index?g0.index.array:Array.from({length:n0},(_,i)=>i);
+  const gid=new Int32Array(n0), rep=[];
+  weldOf(m).forEach((idx,k)=>{rep[k]=idx[0];idx.forEach(i=>gid[i]=k);});
+  const ek=(a,b)=>a<b?a+','+b:b+','+a, cnt0=new Map(), cnt=new Map(), kept=[];
+  for(let f=0;f<I0.length;f+=3){
+    const t=[I0[f],I0[f+1],I0[f+2]];
+    for(let j=0;j<3;j++){const a=gid[t[j]],b=gid[t[(j+1)%3]];if(a!==b)cnt0.set(ek(a,b),(cnt0.get(ek(a,b))||0)+1);}
+    if(!t.some(i=>del.has(i)))kept.push(t);
+  }
+  kept.forEach(t=>{for(let j=0;j<3;j++){const a=gid[t[j]],b=gid[t[(j+1)%3]];if(a!==b)cnt.set(ek(a,b),(cnt.get(ek(a,b))||0)+1);}});
+  // 新しい縁：もとは 2 枚の面で挟まれていて、いまは 1 枚だけの辺。穴は残った面と逆向きにたどる
+  const nxt=new Map();
+  kept.forEach(t=>{for(let j=0;j<3;j++){
+    const a=gid[t[j]],b=gid[t[(j+1)%3]],k=ek(a,b);
+    if(a!==b&&cnt.get(k)===1&&cnt0.get(k)>=2){if(!nxt.has(b))nxt.set(b,[]);nxt.get(b).push(a);}
+  }});
+  const pa=m.geometry.attributes.position, P=k=>new THREE.Vector3().fromBufferAttribute(pa,rep[k]), fill=[];
+  while(nxt.size){
+    const start=nxt.keys().next().value, loop=[start];
+    let cur=start;
+    for(let guard=0;guard<10000;guard++){
+      const list=nxt.get(cur); if(!list)break;
+      const nx=list.pop(); if(!list.length)nxt.delete(cur);
+      if(nx===start)break;
+      loop.push(nx); cur=nx;
+    }
+    if(loop.length>=3)fill.push(...earClip(loop.map(P)).map(([a,b,c])=>[rep[loop[a]],rep[loop[b]],rep[loop[c]]]));
+  }
+  const out=new Uint32Array((kept.length+fill.length)*3);
+  [...kept,...fill].forEach((t,i)=>out.set(t,i*3));
+  m.geometry.setIndex(new THREE.BufferAttribute(out,1));
+}
+// 穴の輪（点の並び）を三角形に分ける。返すのは輪の中の番号 [a,b,c]（輪の向きのまま）
+function earClip(pts){
+  const N=new THREE.Vector3();
+  pts.forEach((p,i)=>{const q=pts[(i+1)%pts.length];N.x+=(p.y-q.y)*(p.z+q.z);N.y+=(p.z-q.z)*(p.x+q.x);N.z+=(p.x-q.x)*(p.y+q.y);});
+  if(N.lengthSq()<1e-12)N.set(0,0,1); N.normalize();
+  const u=new THREE.Vector3(1,0,0); if(Math.abs(N.x)>0.9)u.set(0,1,0);
+  u.sub(N.clone().multiplyScalar(u.dot(N))).normalize(); const v=new THREE.Vector3().crossVectors(N,u);
+  const q=pts.map(p=>[p.dot(u),p.dot(v)]);
+  const cr=(a,b,c)=>(q[b][0]-q[a][0])*(q[c][1]-q[a][1])-(q[b][1]-q[a][1])*(q[c][0]-q[a][0]);
+  const inside=(p,a,b,c)=>cr(a,b,p)>=0&&cr(b,c,p)>=0&&cr(c,a,p)>=0;
+  const idx=pts.map((_,i)=>i), tris=[];
+  while(idx.length>3){
+    let cut=false;
+    for(let i=0;i<idx.length;i++){
+      const a=idx[(i+idx.length-1)%idx.length],b=idx[i],c=idx[(i+1)%idx.length];
+      if(cr(a,b,c)<=1e-12)continue;
+      if(idx.some(p=>p!==a&&p!==b&&p!==c&&inside(p,a,b,c)))continue;
+      tris.push([a,b,c]); idx.splice(i,1); cut=true; break;
+    }
+    if(!cut)break;
+  }
+  for(let i=1;i<idx.length-1;i++)tris.push([idx[0],idx[i],idx[i+1]]);   // 残り（切れなかった所も）は扇形で
+  return tris;
+}
+// 消した頂点を list（元の頂点番号）にする。空なら元の面に戻す
+function setPartDel(m,list){
+  if(!list.length&&!m.userData.delVerts)return;
+  ensureOwnGeo(m);
+  if(list.length)m.userData.delVerts=new Set(list);else delete m.userData.delVerts;
+  rebuildTopo(m); geoChanged(m);
+}
+const delOf=m=>m.userData.delVerts&&m.userData.delVerts.size?[...m.userData.delVerts].sort((a,b)=>a-b):null;
+// 選んだ頂点（左右対称 ON なら鏡写しの相手も）を消す。面が 1 枚も残らないときは消さない
+function vtxDelete(){
+  if(!vSel.size){showSaveStatus('消す頂点を選んでください');return;}
+  const byM=new Map();
+  [...vSel,...vMir].forEach(i=>{const p=vPts[i];if(!byM.has(p.m))byM.set(p.m,[]);byM.get(p.m).push(...p.idx);});
+  const prev=[...byM.keys()].map(m=>[m,delOf(m)||[]]);
+  let emptied=false;
+  byM.forEach((idx,m)=>{
+    setPartDel(m,[...new Set([...(delOf(m)||[]),...idx])]);
+    if(!m.geometry.index.count)emptied=true;
+  });
+  if(emptied){prev.forEach(([m,d])=>setPartDel(m,d));showSaveStatus('全部の面が消えるので消せません');return;}
+  history.push({undo:()=>{prev.forEach(([m,d])=>setPartDel(m,d));if(vtxMode){vTargets=[];vtxRetarget();}}});
+  vTargets=[]; vtxRetarget(); updateDragList();
+}
 function setPt(m,idx,w){
   const l=w.clone().applyMatrix4(new THREE.Matrix4().copy(m.matrixWorld).invert());
   const pa=m.geometry.attributes.position;
@@ -1014,7 +1101,7 @@ function vtxPartner(p){
   const inv=new THREE.Matrix4().copy(r.matrixWorld).invert();
   const P=ptWorld(p.m,p.idx[0]).applyMatrix4(inv); P.x=-P.x;
   let best=null, bd=MIR_V_TOL;
-  weldOf(mm).forEach(idx=>{const d=ptWorld(mm,idx[0],_v).applyMatrix4(inv).distanceTo(P);if(d<bd){bd=d;best=idx;}});
+  weldOf(mm).forEach(idx=>{if(mm.userData.delVerts&&mm.userData.delVerts.has(idx[0]))return;const d=ptWorld(mm,idx[0],_v).applyMatrix4(inv).distanceTo(P);if(d<bd){bd=d;best=idx;}});
   if(!best)return null;
   if(best===p.idx)return 'self';
   return {m:mm,idx:best,pi:vPts.findIndex(q=>q.idx===best)};
@@ -1026,7 +1113,7 @@ function vtxRetarget(){
   const same=t.length===vTargets.length&&t.every((m,i)=>m===vTargets[i]);
   if(!same){
     vTargets=t; t.forEach(ensureOrig);
-    vPts=t.flatMap(m=>weldOf(m).map(idx=>({m,idx})));
+    vPts=t.flatMap(m=>weldOf(m).filter(idx=>!(m.userData.delVerts&&m.userData.delVerts.has(idx[0]))).map(idx=>({m,idx})));
     vSel=new Set(); vMir=new Set();
     const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(vPts.length*3),3));
@@ -1207,7 +1294,7 @@ function layoutData(){
         const mir=c.userData.mirror;
         groups.push({name:c.name,parent,mirror:mir==='self'?'self':mir?mir.name:null,...tfOut(c)});
       }else if(c.isMesh){
-        parts.push({key:partKey(c),parent,color:colorOf(c),verts:vertsDiff(c),...tfOut(c)});
+        parts.push({key:partKey(c),parent,color:colorOf(c),verts:vertsDiff(c),...(delOf(c)?{del:delOf(c)}:{}),...tfOut(c)});
         if(c.userData.isCopy){const ml=c.userData.mirrorLeaf;copies.push({key:partKey(c),name:c.name,no:c.userData.no,src:c.userData.copySrc,mirror:ml==='self'?'self':ml?partKey(ml):null});}
       }else if(c.isGroup){
         nodes.push({name:c.name,...tfOut(c)});
@@ -1287,6 +1374,7 @@ function applyLayout(data){
       tfIn(m,pd);
       if(pd.color)setPartColor(m,pd.color);else resetPartColor(m);
       if(pd.verts)setPartVerts(m,pd.verts);else resetPartGeo(m);
+      if(pd.del)setPartDel(m,pd.del);else if(m.userData.delVerts)setPartDel(m,[]);   // 頂点の位置を戻してから消す（ふさぐ形はその位置で決まる）
     });
     // 削除したものを外す
     (d.removed||[]).forEach(k=>{const m=origLeaves[k];if(m&&m.parent)trashObj(m,r);});
