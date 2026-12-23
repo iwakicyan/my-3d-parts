@@ -1435,8 +1435,8 @@ function createSoren(){
   add(loft([[132,15,846,890],[150,15,847,891],[166,20,844,897],[178,24,840,896]],10),skin,'首');
 
   // 顔のパーツ：頭の表面から lift px 浮かせた板。上の線と下の線（同じ点数）の間を張る
-  const strip=(top,bot,lift)=>{
-    const v=[],idx=[],K=4;
+  const strip=(top,bot,lift,K=4)=>{   // K=上の線と下の線の間の分割数
+    const v=[],idx=[];
     top.forEach((a,i)=>{for(let k=0;k<=K;k++){const b=bot[i],x=a[0]+(b[0]-a[0])*k/K,y=a[1]+(b[1]-a[1])*k/K;v.push([x,y,surfZ(HEAD,x,y)+lift]);}});
     const w=K+1;
     for(let i=0;i<top.length-1;i++)for(let k=0;k<K;k++){const a=i*w+k,b=a+1,c=a+w,d=c+1;idx.push(a,b,c,b,d,c);}
@@ -1446,13 +1446,13 @@ function createSoren(){
     g.setAttribute('position',new THREE.Float32BufferAttribute(v.flatMap(p=>[p[0]*S,(Y0-p[1])*S,(p[2]-Z0)*S]),3));
     g.setIndex(idx); g.computeVertexNormals(); return g;
   };
-  const oval=(x,y,rx,ry,lift,y1=1)=>{   // y1<1 で下を切った楕円（上から y1*ry まで）
-    const top=[],bot=[],N=12;
+  const oval=(x,y,rx,ry,lift,y1=1,N=12,K=4)=>{   // y1<1 で下を切った楕円（上から y1*ry まで）。N=横の分割数・K=縦の分割数
+    const top=[],bot=[];
     for(let i=0;i<=N;i++){
       const c=-Math.cos(i/N*Math.PI), h=Math.sqrt(1-c*c)*ry;
       top.push([x+c*rx,y-h]); bot.push([x+c*rx,Math.max(y-h,Math.min(y+h,y+ry*y1*(1-0.8*c*c)))]);
     }
-    return strip(top,y1===1?bot.map((b,i)=>[b[0],2*y-top[i][1]]):bot,lift);
+    return strip(top,y1===1?bot.map((b,i)=>[b[0],2*y-top[i][1]]):bot,lift,K);
   };
   const face=(g,c,n)=>add(g,basic(c),n,{line:false});
   for(const s of [-1,1]){
@@ -1463,7 +1463,7 @@ function createSoren(){
     // まつげ：目頭 → 山 → 目じりへ、外ほど長くはねる
     face(strip([[10.5,99.5],[16,95.6],[22,93.4],[28,93],[34,95],[39,98.4],[45,102.6]].map(p=>[s*p[0],p[1]]),
       [[11,100.3],[16.5,97.6],[22,96.2],[28,96],[34,98.2],[39,101.4],[45,103]].map(p=>[s*p[0],p[1]]),2.6),C.line,n+'まつげ');
-    face(oval(s*26.5,89.5,1.5,1.5,1.5),C.line,n+'目の上の点');
+    face(oval(s*26.5,89.5,1.5,1.5,1.5,1,6,2),C.line,n+'目の上の点');   // 小さいので分割はほかの半分
     face(oval(s*22,79.5,11,3.4,1.2),C.skinDark,n+'まゆ');
     // 耳：とがって外へ。側面図では丸い三角
     add(sweep([[s*56,98,868,13,7],[s*69,97,866,12.5,6],[s*78,92.5,864,7.5,4.5],[s*85,87.5,862,2,2]],7,2,[0,0,1]),skin,n+'耳');
