@@ -66,7 +66,7 @@
       <button id="part-del" title="Delete / Backspace">🗑 削除</button>
     </div>
     <div class="hud-list" id="hud-list"><span style="color:#ccc">（なし）</span></div>
-    <div class="hud-hint" id="hud-hint" hidden>パーツか一覧をクリックで選択（Esc で解除）<br>Shift / ⌘ / Ctrl＋クリックで選択に足す・外す<br>一覧の上の ⧉ 複製（⌘/Ctrl+D）で選んだパーツ・グループを同じ位置に複製、🗑 削除（Delete）で消す（どちらも ⌘/Ctrl+Z で戻せる・左右対称 ON なら相手も一緒）<br>2つ以上選んで「グループ化」（⌘/Ctrl+G）・解除は ⌘/Ctrl+Shift+G<br>画面のクリックはグループごと、一覧からはグループの中の1つも選べる<br>矢印・輪・箱をドラッグでその軸だけ / パーツを直接ドラッグで自由に（途中から Shift で移動は上下だけ・回転は前後の軸）<br>右のボタン（G / R / S）でモードを切り替え<br>◆ 頂点編集（Tab / V）：選んだパーツの頂点が点で出る。点をクリックで選ぶ（Shift で足す・外す、Shift＋空いている所をドラッグで囲んで足す、A で全部・解除）。点を直接ドラッグか矢印で移動、R / S で選んだ頂点をまとめて回転・拡大縮小。左右対称 ON なら反対側の頂点も鏡写しに動く（真ん中の頂点は左右に動かない）。Tab か Esc でパーツの選択に戻る<br>🎨 で選んだパーツの色を変える<br>右の「保存・読み込み」を開くと保存のボタンが出る：💾 保存（⌘/Ctrl+S はいつでも）でブラウザに保存し、次に開いたとき自動で戻す / 📂 戻すで最後に保存した配置に戻す（保存より後の変更は消える） / 🗑 消すでブラウザの保存を消す / ⬇ ⬆ JSON で配置をファイルに書き出し・読み込み（別のブラウザへ持っていく用）。最後に保存した時刻はその下に出る<br>空いている所をドラッグで回転 / スクロールでズーム<br>右・中ボタンのドラッグ、または 🤚 視点移動（H）中の左ドラッグで視点を平行移動 / ⌖（F）で視点を最初に戻す</div>
+    <div class="hud-hint" id="hud-hint" hidden>パーツか一覧をクリックで選択（Esc で解除）<br>Shift / ⌘ / Ctrl＋クリックで選択に足す・外す<br>一覧の上の ⧉ 複製（⌘/Ctrl+D）で選んだパーツ・グループを同じ位置に複製、🗑 削除（Delete）で消す（どちらも ⌘/Ctrl+Z で戻せる・左右対称 ON なら相手も一緒）<br>2つ以上選んで「グループ化」（⌘/Ctrl+G）・解除は ⌘/Ctrl+Shift+G<br>画面のクリックはグループごと、一覧からはグループの中の1つも選べる<br>矢印・輪・箱をドラッグでその軸だけ / パーツを直接ドラッグで自由に（途中から Shift で移動は上下だけ・回転は前後の軸）<br>右のボタン（G / R / S）でモードを切り替え<br>◆ 頂点編集（Tab / V）：選んだパーツの頂点が点で出る（見えている点は黒、パーツの向こうに隠れた点は薄いグレー）。点をクリックで選ぶ（Shift で足す・外す、Shift＋空いている所をドラッグで囲んで足す、A で全部・解除）。点を直接ドラッグか矢印で移動、R / S で選んだ頂点をまとめて回転・拡大縮小。左右対称 ON なら反対側の頂点も鏡写しに動く（真ん中の頂点は左右に動かない）。Tab か Esc でパーツの選択に戻る<br>🎨 で選んだパーツの色を変える<br>右の「保存・読み込み」を開くと保存のボタンが出る：💾 保存（⌘/Ctrl+S はいつでも）でブラウザに保存し、次に開いたとき自動で戻す / 📂 戻すで最後に保存した配置に戻す（保存より後の変更は消える） / 🗑 消すでブラウザの保存を消す / ⬇ ⬆ JSON で配置をファイルに書き出し・読み込み（別のブラウザへ持っていく用）。最後に保存した時刻はその下に出る<br>空いている所をドラッグで回転 / スクロールでズーム<br>右・中ボタンのドラッグ、または 🤚 視点移動（H）中の左ドラッグで視点を平行移動 / ⌖（F）で視点を最初に戻す</div>
   </div>
   <button id="hud-open" title="一覧を出す" hidden>▶ 一覧</button>
   <div id="drag-tools">
@@ -911,9 +911,18 @@ const vtxBtn=document.getElementById('mode-vertex');
 const boxSelEl=document.getElementById('box-sel');
 let vtxMode=false, vTargets=[], vPts=[], vSel=new Set(), vMir=new Set(), vStart=null, vDrag=null, vBox=null;
 const vPivot=new THREE.Object3D(); scene.add(vPivot);
-const vPoints=new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({size:8,sizeAttenuation:false,vertexColors:true,depthTest:false,transparent:true}));
+// 点は 2 回描く：見えている点（表）は濃く、パーツの向こうに隠れた点（裏）は薄く（黒はグレーに見える）
+//   vPoints＝見えている点：奥行きを見て、面に重なっている所はカメラへ少し寄せて描く（面とちらつかないように。寄せる量は距離に比例）
+//   vBack＝全部の点を奥行きを見ずに薄く。先に描くので、見えている点は上から濃く塗られる
+const vPoints=new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({size:8,sizeAttenuation:false,vertexColors:true,depthTest:true,depthWrite:false,transparent:true}));
+vPoints.material.onBeforeCompile=sh=>{
+  sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',
+    'vec4 mvPosition = modelViewMatrix * vec4( transformed, 1.0 );\n  mvPosition.xyz += normalize( -mvPosition.xyz ) * length( mvPosition.xyz ) * 0.0015;\n  gl_Position = projectionMatrix * mvPosition;');
+};
 vPoints.renderOrder=999; vPoints.frustumCulled=false; vPoints.visible=false; scene.add(vPoints);
-const C_PT=new THREE.Color(0x1d2b3a), C_SEL=new THREE.Color(0xff5a00), C_MIR=new THREE.Color(0xffb27a);
+const vBack=new THREE.Points(vPoints.geometry,new THREE.PointsMaterial({size:7,sizeAttenuation:false,vertexColors:true,depthTest:false,depthWrite:false,transparent:true,opacity:0.3}));
+vBack.renderOrder=998; vBack.frustumCulled=false; vPoints.add(vBack);   // vPoints の子なので出す・しまうも一緒
+const C_PT=new THREE.Color(0x111111), C_SEL=new THREE.Color(0xff5a00), C_MIR=new THREE.Color(0xffb27a);
 const MIR_V_TOL=0.02;
 const _v=new THREE.Vector3();
 const hasPos=m=>m.geometry&&m.geometry.attributes&&m.geometry.attributes.position;
@@ -1022,7 +1031,7 @@ function vtxRetarget(){
     const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(vPts.length*3),3));
     g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(vPts.length*3),3));
-    vPoints.geometry.dispose(); vPoints.geometry=g;
+    vPoints.geometry.dispose(); vPoints.geometry=vBack.geometry=g;
   }
   vtxRefresh(); vtxPlacePivot();
 }
