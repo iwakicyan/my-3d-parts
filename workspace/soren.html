@@ -96,6 +96,9 @@
         <button id="drag-undo" title="1つ戻す（⌘/Ctrl+Z）">↩ 1つ戻す</button>
         <button id="drag-reset" title="全部戻す">⟲ 全部</button>
       </div>
+      <div class="row">
+        <button id="untwist-btn" style="grid-column:1/-1" title="まわりと逆を向いて折れ返った面を、頂点をならして直す（⌘/Ctrl+Z で戻せる）">🩹 ねじれ直し</button>
+      </div>
       <label class="color-row">🎨 色<input type="color" id="part-color" disabled></label>
     </div>
     <div class="sec">
@@ -813,6 +816,7 @@ function undo(){
   if(vtxMode){vtxRefresh();vtxPlacePivot();}
 }
 document.getElementById('drag-undo').addEventListener('click',undo);
+document.getElementById('untwist-btn').addEventListener('click',untwistAll);
 // 全部戻す：グループをすべて解除してから、パーツを元の変形に戻す
 document.getElementById('drag-reset').addEventListener('click',()=>{
   selectParts([]);
@@ -1005,7 +1009,7 @@ function setPartVerts(m,list){
 // ===== 頂点を消す =====
 // 頂点そのものは配列に残して（保存の頂点番号を変えないため）、その頂点を使う面を外す。あいた穴は新しくできた縁をたどって三角形でふさぐ
 //   もともと縁だった所（顔の板のふちなど）はふさがない。消した頂点は userData.delVerts（元の頂点番号の Set）、保存・JSON には del:[番号...]
-//   ふさぐ形は、そのときの頂点の位置を穴の平面に写して耳を切り落とす（ear clipping）。うまく切れない所は扇形でふさぐ
+//   ふさぐ形は、そのときの頂点の位置で決める（fillHole：となりの面と向きのそろう所から 1 枚ずつ）
 function rebuildTopo(m){
   const g0=m.userData.origGeo, del=m.userData.delVerts||new Set();
   const n0=g0.attributes.position.count, I0=g0.index?g0.index.array:Array.from({length:n0},(_,i)=>i);
@@ -1024,7 +1028,15 @@ function rebuildTopo(m){
     const a=gid[t[j]],b=gid[t[(j+1)%3]],k=ek(a,b);
     if(a!==b&&cnt.get(k)===1&&cnt0.get(k)>=2){if(!nxt.has(b))nxt.set(b,[]);nxt.get(b).push(a);}
   }});
-  const pa=m.geometry.attributes.position, P=k=>new THREE.Vector3().fromBufferAttribute(pa,rep[k]), fill=[];
+  // 縁の辺ごとに、となりに残った面の向き（ふさぐ面をそれに合わせる）
+  const pa=m.geometry.attributes.position, P=k=>new THREE.Vector3().fromBufferAttribute(pa,rep[k]);
+  const fN=(a,b,c)=>{const A=P(a);return new THREE.Vector3().crossVectors(P(b).sub(A),P(c).sub(A)).normalize();};
+  const eN=new Map(), has=new Set(), fill=[];
+  kept.forEach(t=>{
+    const g=t.map(i=>gid[i]), n=fN(g[0],g[1],g[2]);
+    for(let j=0;j<3;j++){const a=g[j],b=g[(j+1)%3];if(a===b)continue;has.add(ek(a,b));if(nxt.has(b)&&nxt.get(b).includes(a))eN.set(b+'>'+a,n);}
+  });
+  const loops=[];
   while(nxt.size){
     const start=nxt.keys().next().value, loop=[start];
     let cur=start;
@@ -1034,34 +1046,46 @@ function rebuildTopo(m){
       if(nx===start)break;
       loop.push(nx); cur=nx;
     }
-    if(loop.length>=3)fill.push(...earClip(loop.map(P)).map(([a,b,c])=>[rep[loop[a]],rep[loop[b]],rep[loop[c]]]));
+    if(loop.length>=3)loops.push(loop);
   }
+  loops.forEach(loop=>fill.push(...fillHole(loop,P,eN,has,ek).map(t=>t.map(k=>rep[k]))));
   const out=new Uint32Array((kept.length+fill.length)*3);
   [...kept,...fill].forEach((t,i)=>out.set(t,i*3));
   m.geometry.setIndex(new THREE.BufferAttribute(out,1));
+  // どの面にも使われなくなった頂点（まわりを全部消された頂点）も消したことにする。頂点モードに浮いた点が残らないように
+  const used=new Uint8Array(n0); out.forEach(i=>used[i]=1);
+  weldOf(m).forEach(idx=>{
+    if(idx.some(i=>used[i]||del.has(i)))return;
+    if(!m.userData.delVerts)m.userData.delVerts=new Set();
+    idx.forEach(i=>m.userData.delVerts.add(i));
+  });
 }
-// 穴の輪（点の並び）を三角形に分ける。返すのは輪の中の番号 [a,b,c]（輪の向きのまま）
-function earClip(pts){
-  const N=new THREE.Vector3();
-  pts.forEach((p,i)=>{const q=pts[(i+1)%pts.length];N.x+=(p.y-q.y)*(p.z+q.z);N.y+=(p.z-q.z)*(p.x+q.x);N.z+=(p.x-q.x)*(p.y+q.y);});
-  if(N.lengthSq()<1e-12)N.set(0,0,1); N.normalize();
-  const u=new THREE.Vector3(1,0,0); if(Math.abs(N.x)>0.9)u.set(0,1,0);
-  u.sub(N.clone().multiplyScalar(u.dot(N))).normalize(); const v=new THREE.Vector3().crossVectors(N,u);
-  const q=pts.map(p=>[p.dot(u),p.dot(v)]);
-  const cr=(a,b,c)=>(q[b][0]-q[a][0])*(q[c][1]-q[a][1])-(q[b][1]-q[a][1])*(q[c][0]-q[a][0]);
-  const inside=(p,a,b,c)=>cr(a,b,p)>=0&&cr(b,c,p)>=0&&cr(c,a,p)>=0;
-  const idx=pts.map((_,i)=>i), tris=[];
-  while(idx.length>3){
-    let cut=false;
-    for(let i=0;i<idx.length;i++){
-      const a=idx[(i+idx.length-1)%idx.length],b=idx[i],c=idx[(i+1)%idx.length];
-      if(cr(a,b,c)<=1e-12)continue;
-      if(idx.some(p=>p!==a&&p!==b&&p!==c&&inside(p,a,b,c)))continue;
-      tris.push([a,b,c]); idx.splice(i,1); cut=true; break;
+// 穴の輪（溶接した点の番号の並び）を三角形でふさぐ。返すのは [a,b,c]（輪の向きのまま＝まわりの面と同じ向き）
+//   となりどうしの面の折れ角がいちばん小さくなる分け方を、輪の区間ごとに順に決めていく（折れ角が同じなら面積の小さいほう）。曲がった穴でもねじれない
+//   eN：縁の辺 'a>b' のとなりの面の向き・has：もうある辺（同じ辺を 3 枚目の面に使わないため）
+function fillHole(loop,P,eN,has,ek){
+  const L=loop, n=L.length, X=L.map(P);
+  if(n===3)return [[L[0],L[1],L[2]]];
+  const tri=(i,k,j)=>new THREE.Vector3().crossVectors(X[k].clone().sub(X[i]),X[j].clone().sub(X[i]));
+  const bN=(i,j)=>eN.get(L[i]+'>'+L[j])||null;   // 縁の辺（i→i+1、最後は n-1→0）のとなりの面
+  const bend=(a,b)=>a&&b?1-a.dot(b):0;
+  // C[i][j]：i から j までの区間をふさいだときの [いちばん大きい折れ, 面積の合計, 間の点 k, i-j の辺に面する面の向き]
+  const C=Array.from({length:n},()=>new Array(n));
+  for(let i=0;i<n-1;i++)C[i][i+1]={a:0,s:0,k:-1,N:bN(i,i+1)};
+  for(let d=2;d<n;d++)for(let i=0;i+d<n;i++){
+    const j=i+d; let best=null;
+    for(let k=i+1;k<j;k++){
+      const L1=C[i][k], L2=C[k][j], t=tri(i,k,j), ar=t.length(); t.normalize();
+      let a=Math.max(L1.a,L2.a,bend(t,L1.N),bend(t,L2.N));
+      if(d<n-1&&has.has(ek(L[i],L[j])))a+=10;   // もうある辺をもう一度使う分け方は避ける
+      if(d===n-1)a=Math.max(a,bend(t,bN(n-1,0)));
+      const sum=L1.s+L2.s+ar;
+      if(!best||a<best.a-1e-6||(Math.abs(a-best.a)<=1e-6&&sum<best.s))best={a,s:sum,k,N:t};
     }
-    if(!cut)break;
+    C[i][j]=best;
   }
-  for(let i=1;i<idx.length-1;i++)tris.push([idx[0],idx[i],idx[i+1]]);   // 残り（切れなかった所も）は扇形で
+  const tris=[], walk=(i,j)=>{if(j-i<2)return;const k=C[i][j].k;tris.push([L[i],L[k],L[j]]);walk(i,k);walk(k,j);};
+  walk(0,n-1);
   return tris;
 }
 // 消した頂点を list（元の頂点番号）にする。空なら元の面に戻す
@@ -1086,6 +1110,66 @@ function vtxDelete(){
   if(emptied){prev.forEach(([m,d])=>setPartDel(m,d));showSaveStatus('全部の面が消えるので消せません');return;}
   history.push({undo:()=>{prev.forEach(([m,d])=>setPartDel(m,d));if(vtxMode){vTargets=[];vtxRetarget();}}});
   vTargets=[]; vtxRetarget(); updateDragList();
+}
+// ===== ねじれを直す =====
+// まわりの面と逆を向いた面（頂点を動かして折れ返った所）を探し、その面の頂点をまわりの頂点の真ん中へ少しずつ寄せる。折れ返りがなくなるまでくり返す
+//   直した位置はふつうの頂点の移動と同じに保存される。返すのは直した面の数（直しきれなかったら負の数で残りの数）
+function untwistPart(m){
+  const g=m.geometry; if(!g.index)return 0;
+  const pa=g.attributes.position, W=weldOf(m), gid=new Int32Array(pa.count);
+  W.forEach((idx,k)=>idx.forEach(i=>gid[i]=k));
+  const F=[], I=g.index.array;
+  for(let t=0;t<I.length;t+=3){const f=[gid[I[t]],gid[I[t+1]],gid[I[t+2]]];if(f[0]!==f[1]&&f[1]!==f[2]&&f[0]!==f[2])F.push(f);}
+  const ek=(a,b)=>a<b?a+','+b:b+','+a, byE=new Map(), nb=W.map(()=>new Set());
+  F.forEach((f,fi)=>{for(let j=0;j<3;j++){const a=f[j],b=f[(j+1)%3],k=ek(a,b);if(!byE.has(k))byE.set(k,[]);byE.get(k).push(fi);nb[a].add(b);nb[b].add(a);}});
+  const adj=F.map((f,fi)=>{const s=new Set();for(let j=0;j<3;j++)byE.get(ek(f[j],f[(j+1)%3])).forEach(o=>{if(o!==fi)s.add(o);});return [...s];});
+  const P=W.map(idx=>new THREE.Vector3().fromBufferAttribute(pa,idx[0]));
+  const area0=F.map(f=>new THREE.Vector3().crossVectors(P[f[1]].clone().sub(P[f[0]]),P[f[2]].clone().sub(P[f[0]])).length());
+  const tiny=Math.max(...area0)*1e-6;
+  const folded=()=>{
+    const N=F.map(f=>new THREE.Vector3().crossVectors(P[f[1]].clone().sub(P[f[0]]),P[f[2]].clone().sub(P[f[0]])));
+    const ok=N.map(n=>n.length()>tiny); N.forEach(n=>n.normalize());
+    const out=[];
+    F.forEach((f,fi)=>{
+      if(!ok[fi])return;
+      const s=new THREE.Vector3(); adj[fi].forEach(o=>{if(ok[o])s.add(N[o]);});
+      if(s.lengthSq()>1e-12&&N[fi].dot(s.normalize())<-0.2)out.push(fi);
+    });
+    return out;
+  };
+  let bad=folded(); const first=bad.length; if(!first)return 0;
+  const moved=new Set();
+  for(let it=0;it<80&&bad.length;it++){
+    const vs=new Set(); bad.forEach(fi=>F[fi].forEach(v=>vs.add(v)));
+    // 2 回目からは、まわりの頂点も一緒にならす（1 点だけ動かしても戻らない深い折れのため）
+    if(it>=20)[...vs].forEach(v=>nb[v].forEach(u=>vs.add(u)));
+    const nx=new Map();
+    vs.forEach(v=>{const c=new THREE.Vector3();nb[v].forEach(u=>c.add(P[u]));if(nb[v].size)nx.set(v,P[v].clone().lerp(c.divideScalar(nb[v].size),0.5));});
+    nx.forEach((q,v)=>{P[v].copy(q);moved.add(v);});
+    bad=folded();
+  }
+  moved.forEach(v=>W[v].forEach(i=>pa.setXYZ(i,P[v].x,P[v].y,P[v].z)));
+  geoChanged(m);
+  return bad.length?-bad.length:first;
+}
+// 置いた全部のパーツのねじれを直す（⌘Z で戻せる）
+function untwistAll(){
+  const parts=[]; allMeshes.forEach(r=>r.traverse(c=>{if(c.isMesh&&!c.userData.outline&&c.geometry.index&&rootOf(c))parts.push(c);}));
+  const prev=[]; let fixed=0, left=0, names=[];
+  parts.forEach(m=>{
+    ensureOrig(m);
+    const before=m.geometry.attributes.position.array.slice(), had=!!m.userData.origGeo;
+    ensureOwnGeo(m);
+    const r=untwistPart(m);
+    if(!r){if(!had){resetPartGeo(m);}return;}
+    prev.push([m,before,had]); names.push(m.name);
+    if(r>0)fixed+=r;else left-=r;
+  });
+  if(!prev.length){showSaveStatus('ねじれた所はありませんでした');return;}
+  history.push({undo:()=>{prev.forEach(([m,b,had])=>{if(!had){resetPartGeo(m);return;}m.geometry.attributes.position.array.set(b);geoChanged(m);});if(vtxMode){vTargets=[];vtxRetarget();}}});
+  if(vtxMode){vTargets=[];vtxRetarget();}
+  updateDragList();
+  showSaveStatus(`ねじれを直しました：${[...new Set(names)].join('・')}（${fixed} 面）`+(left?`／直しきれない所 ${left} 面`:''));
 }
 function setPt(m,idx,w){
   const l=w.clone().applyMatrix4(new THREE.Matrix4().copy(m.matrixWorld).invert());
@@ -1434,14 +1518,17 @@ updateGroupBtns();
 function createSoren(){
   const S=0.015, X0=407.5, Y0=606, Z0=868;   // 1px の大きさ・正面図の真ん中・足元の高さ・側面図の体の軸
   const C={skin:0xa89e9d, skinDark:0x7a6d6d, green:0x85ca7a, white:0xf7f9f8, blue:0x2c4587, navy:0x1c2d63,
-    eye:0xe0f5ee, eyeTop:0xc3ea96, line:0x24262b};
-  const OUT=0.028, GLOW=0.5;   // 輪郭線の太さ・自発光（色に対する割合）
+    eye:0xe0f5ee, eyeTop:0xc3ea96, line:0x24262b, outline:0x113440};
+  const OUT=0.028, GLOW=0.5;   // 輪郭線の太さ（パーツの大きさ 1 倍のとき）・自発光（色に対する割合）
   const root=new THREE.Group(); root.name='Soren'; root.position.y=-5;
   root.scale.setScalar(SOREN_SCALE);   // 寄って見られるように全体を大きく（保存はパーツの root の中での位置なので、ここを変えても配置は崩れない）
 
-  const lineMat=new THREE.MeshBasicMaterial({color:C.line,side:THREE.BackSide});
+  // 輪郭線：裏返した一回り大きい形。カメラから見た空間で面の向きへふくらませるので、パーツを縦横ちがう倍率で拡縮しても太さがそろい、形からずれない
+  const lineMat=new THREE.MeshBasicMaterial({color:C.outline,side:THREE.BackSide});
   lineMat.onBeforeCompile=s=>{
-    s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`vec3 transformed = position + normal * ${OUT.toFixed(3)};`);
+    s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`vec4 mvPosition = modelViewMatrix * vec4( transformed, 1.0 );
+      mvPosition.xyz += normalize( normalMatrix * normal ) * ${(OUT*SOREN_SCALE).toFixed(4)};
+      gl_Position = projectionMatrix * mvPosition;`);
   };
   const lambert=c=>{const m=new THREE.MeshLambertMaterial({color:c});m.emissive.set(c).multiplyScalar(GLOW);m.userData.emissiveK=GLOW;return m;};
   const basic=c=>new THREE.MeshBasicMaterial({color:c});
