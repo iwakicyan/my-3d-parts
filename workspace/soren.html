@@ -1576,8 +1576,10 @@ function createSoren(){
 addObject(createSoren());
 
 // 置き終わったら：保存があればその配置にする
+//   ブラウザに保存がなければ、リポジトリに入れた配置（soren.layout.json。⬇ JSON と同じ形）を読む。別のブラウザや保存を消したあとでも同じ形で始まる
 updateHUD();
-if(hasSave())loadLayout();else showLastSave();
+if(hasSave())loadLayout();
+else fetch('soren.layout.json').then(r=>r.ok?r.json():null).then(d=>{if(d&&d.roots){applyLayout(d);showSaveStatus('リポジトリの配置を開きました');}else showLastSave();}).catch(()=>showLastSave());
 
 resize();
 window.addEventListener("resize",resize);
