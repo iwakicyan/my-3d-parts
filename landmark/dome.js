@@ -67,31 +67,59 @@ function welds(pa) {
   return [...map.values()];
 }
 
-export function createDome() {
+// 地面（y = 0）と接する線の多角形（ローカル XZ の [x, z] の並び・24 点）
+//   経線ごとに、緯度 7 段目の頂点と底のふち（8 段目、y = -0.52）の間で y = 0 を横切る所をとる
+function groundPoly(pa) {
+  const poly = [];
+  for (let k = 0; k < 24; k++) {
+    const a = 7 * 25 + k, b = 8 * 25 + k;
+    const ya = pa.getY(a), yb = pa.getY(b), t = ya === yb ? 1 : THREE.MathUtils.clamp((0 - yb) / (ya - yb), 0, 1);
+    poly.push([pa.getX(b) + (pa.getX(a) - pa.getX(b)) * t, pa.getZ(b) + (pa.getZ(a) - pa.getZ(b)) * t]);
+  }
+  return poly;
+}
+
+// ドームの形（前後に伸ばしたあと、原点 = 底の円の中心）。userData.groundPoly に地面と接する線
+//   fillDent: くぼみ（球の面から FILL_DEPTH より深くへこんだ頂点）を球の面へ戻してふさぐ（洞窟の中の壁に使う。陰もなし）
+//   inside:   面を裏返して内側を表にする（中から見る壁。外からは見えない）
+export const FILL_DEPTH = 0.3;
+export function domeGeometry({ fillDent = false, inside = false } = {}) {
   const { geo, black } = baseGeometry();
   const pa = geo.attributes.position;
   const ws = welds(pa), wOf = new Int32Array(pa.count);
   ws.forEach((idx, w) => idx.forEach(i => { wOf[i] = w; }));
   for (const [i, x, y, z] of DOME_VERTS) pa.setXYZ(i, x, y, z);
-
-  // くぼみの陰（作業台の onGeo と同じ）
   const v = new THREE.Vector3();
   const depth = ws.map(idx => R - v.fromBufferAttribute(pa, idx[0]).length());
-  const max = Math.max(0, ...depth), full = DENT_MIN + (max - DENT_MIN) * BLACK_AT;
-  const dark = depth.map((d, w) => ws[w].some(i => black.has(i)) ? 1
-    : max > DENT_MIN && full > DENT_MIN ? Math.pow(THREE.MathUtils.clamp((d - DENT_MIN) / (full - DENT_MIN), 0, 1), CURVE) : 0);
-  const nb = ws.map(() => new Set()), ix = geo.index.array;
-  for (let i = 0; i < ix.length; i += 3) for (let k = 0; k < 3; k++) {
-    const p = wOf[ix[i + k]], q = wOf[ix[i + (k + 1) % 3]];
-    if (p !== q) { nb[p].add(q); nb[q].add(p); }
+
+  const col = new Float32Array(pa.count * 3).fill(1);
+  if (fillDent) {
+    ws.forEach((idx, w) => {
+      if (depth[w] <= FILL_DEPTH) return;
+      v.fromBufferAttribute(pa, idx[0]).setLength(R);
+      idx.forEach(i => pa.setXYZ(i, v.x, v.y, v.z));
+    });
+  } else {
+    // くぼみの陰（作業台の onGeo と同じ）
+    const max = Math.max(0, ...depth), full = DENT_MIN + (max - DENT_MIN) * BLACK_AT;
+    const dark = depth.map((d, w) => ws[w].some(i => black.has(i)) ? 1
+      : max > DENT_MIN && full > DENT_MIN ? Math.pow(THREE.MathUtils.clamp((d - DENT_MIN) / (full - DENT_MIN), 0, 1), CURVE) : 0);
+    const nb = ws.map(() => new Set()), ix = geo.index.array;
+    for (let i = 0; i < ix.length; i += 3) for (let k = 0; k < 3; k++) {
+      const p = wOf[ix[i + k]], q = wOf[ix[i + (k + 1) % 3]];
+      if (p !== q) { nb[p].add(q); nb[q].add(p); }
+    }
+    const shade = dark.map((t, w) => { let x = t; nb[w].forEach(o => { x = Math.max(x, dark[o] * SPREAD); }); return x; });
+    for (let i = 0; i < pa.count; i++) col.fill(1 - shade[wOf[i]], i * 3, i * 3 + 3);
   }
-  const shade = dark.map((t, w) => { let x = t; nb[w].forEach(o => { x = Math.max(x, dark[o] * SPREAD); }); return x; });
-  const col = new Float32Array(pa.count * 3);
-  for (let i = 0; i < pa.count; i++) col.fill(1 - shade[wOf[i]], i * 3, i * 3 + 3);
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
 
   // 前後に伸ばして、法線は同じ位置の頂点どうしでならす（てっぺんと継ぎ目に筋が出ないように）
   for (let i = 0; i < pa.count; i++) pa.setZ(i, pa.getZ(i) * SCALE_Z);
+  if (inside) {   // 三角形の向きを逆にする（法線も内向きになる）
+    const ix = geo.index.array;
+    for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
+  }
   geo.computeVertexNormals();
   const na = geo.attributes.normal, s = new THREE.Vector3();
   ws.forEach(idx => {
@@ -102,23 +130,35 @@ export function createDome() {
     idx.forEach(i => na.setXYZ(i, s.x, s.y, s.z));
   });
   geo.computeBoundingBox(); geo.computeBoundingSphere();
+  geo.userData.groundPoly = groundPoly(pa);
+  return geo;
+}
 
+// くぼみの入口（ローカル。正面 +Z）：当たり判定の多角形に切り込みを入れて、くぼみの中まで歩けるようにする
+//   切り込みは x = ±DENT_HALF_W、奥は z = DENT_BACK まで（くぼみの口の幅・地面近くの奥に合わせた）
+//   ドア（userData.door）は切り込みの中の DENT_DOOR_Z。そこへ近づくと中（洞窟）へ入る
+export const DENT_HALF_W = 1.5, DENT_BACK = 4.4, DENT_DOOR_Z = 5.8;
+
+export function createDome() {
+  const geo = domeGeometry();
   const group = new THREE.Group();
   group.name = '岩のドーム';
   const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: COLOR, vertexColors: true, roughness: 0.95 }));
   mesh.name = '半球';
   mesh.castShadow = true;   // 影は落とすだけ。自分の影は受けない
   group.add(mesh);
-  // 当たり判定用：地面（y = 0）と接する線を多角形にする（poly。ローカル XZ の [x, z] の並び）
-  //   経線ごとに、緯度 7 段目の頂点と底のふち（8 段目、y = -0.52）の間で y = 0 を横切る所をとる（24 点）
+  // 当たり判定用：地面と接する線の多角形（poly）の正面に、くぼみへ入る切り込みを入れる
+  //   正面の経線（5〜7 番。x が -1.6〜1.7 の所）の点をはずし、切り込みの 4 点に置きかえる
   //   halfW / halfD / radius は多角形をすっぽり囲む大きさ（多角形を見ない使い方 — 岩がよける円など — のため）
-  const poly = [];
-  for (let k = 0; k < 24; k++) {
-    const a = 7 * 25 + k, b = 8 * 25 + k;
-    const ya = pa.getY(a), yb = pa.getY(b), t = ya === yb ? 1 : THREE.MathUtils.clamp((0 - yb) / (ya - yb), 0, 1);
-    poly.push([pa.getX(b) + (pa.getX(a) - pa.getX(b)) * t, pa.getZ(b) + (pa.getZ(a) - pa.getZ(b)) * t]);
-  }
-  const halfW = Math.max(...poly.map(p => Math.abs(p[0]))), halfD = Math.max(...poly.map(p => Math.abs(p[1])));
-  group.userData.footprint = { poly, halfW, halfD, radius: Math.max(...poly.map(p => Math.hypot(p[0], p[1]))) };
+  const ring = geo.userData.groundPoly;
+  const zAt = x => {   // 正面の線（4 番と 8 番の点を結ぶ）の x での z
+    const [x0, z0] = ring[4], [x1, z1] = ring[8];
+    return z0 + (z1 - z0) * (x - x0) / (x1 - x0);
+  };
+  const poly = [...ring.slice(0, 5),
+    [-DENT_HALF_W, zAt(-DENT_HALF_W)], [-DENT_HALF_W, DENT_BACK], [DENT_HALF_W, DENT_BACK], [DENT_HALF_W, zAt(DENT_HALF_W)],
+    ...ring.slice(8)];
+  const halfW = Math.max(...ring.map(p => Math.abs(p[0]))), halfD = Math.max(...ring.map(p => Math.abs(p[1])));
+  group.userData.footprint = { poly, halfW, halfD, radius: Math.max(...ring.map(p => Math.hypot(p[0], p[1]))) };
   return group;
 }
