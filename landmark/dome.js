@@ -109,7 +109,16 @@ export function createDome() {
   mesh.name = '半球';
   mesh.castShadow = true;   // 影は落とすだけ。自分の影は受けない
   group.add(mesh);
-  // 当たり判定用（ローカル XZ の円）。底のふちは横 5.2m〜後ろ 10m（伸ばしたあと）とでこぼこなので、いちばん狭い横に合わせて 5.5m の円にする
-  group.userData.footprint = { halfW: 5.5, halfD: 5.5, radius: 5.5 };
+  // 当たり判定用：地面（y = 0）と接する線を多角形にする（poly。ローカル XZ の [x, z] の並び）
+  //   経線ごとに、緯度 7 段目の頂点と底のふち（8 段目、y = -0.52）の間で y = 0 を横切る所をとる（24 点）
+  //   halfW / halfD / radius は多角形をすっぽり囲む大きさ（多角形を見ない使い方 — 岩がよける円など — のため）
+  const poly = [];
+  for (let k = 0; k < 24; k++) {
+    const a = 7 * 25 + k, b = 8 * 25 + k;
+    const ya = pa.getY(a), yb = pa.getY(b), t = ya === yb ? 1 : THREE.MathUtils.clamp((0 - yb) / (ya - yb), 0, 1);
+    poly.push([pa.getX(b) + (pa.getX(a) - pa.getX(b)) * t, pa.getZ(b) + (pa.getZ(a) - pa.getZ(b)) * t]);
+  }
+  const halfW = Math.max(...poly.map(p => Math.abs(p[0]))), halfD = Math.max(...poly.map(p => Math.abs(p[1])));
+  group.userData.footprint = { poly, halfW, halfD, radius: Math.max(...poly.map(p => Math.hypot(p[0], p[1]))) };
   return group;
 }
