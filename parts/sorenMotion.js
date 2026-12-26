@@ -21,9 +21,10 @@ export const SOREN_RIG=[
 //   sat=彩度の倍率（1 = そのまま。大きいほど鮮やか。tone のあとにかける）
 //   glow=自発光（色に対する割合。大きいほど影が薄く、のっぺりする）
 //   toon=アニメ塗りの段の明るさ（0〜255。光の当たらない側 → 当たる側。段の数 = 個数）
+//   shadeGlow=影の段での自発光の割合（自発光は光の向きに関係なく明るくするので、影の段では弱めて影を暗く見せる。1 で弱めない）
 //   ao=すき間の濃淡（書き出すときに頂点ごとに焼き込む）：r=調べる距離・rays=1 頂点あたりの線の数・k=いちばん暗いときに引く割合
 //      tint=暗くするときの色ごとの効き [赤, 緑, 青]（1 = 同じだけ。青を小さくすると影が青黒くなる。部品で読むときにかける）
-export const SOREN_LOOK={tone:[0.58,0.62,0.76], sat:1.25, glow:0.3, toon:[95,170,255], ao:{r:1.1, rays:32, k:0.75, tint:[1.15,1,0.6]}};
+export const SOREN_LOOK={tone:[0.58,0.62,0.76], sat:1.25, glow:0.3, toon:[45,125,255], shadeGlow:0.3, ao:{r:1.1, rays:32, k:0.75, tint:[1.15,1,0.6]}};
 // アニメ塗りのマテリアル（MeshToonMaterial）。color か vertexColors を渡す。色と自発光は tone 倍にして、彩度を sat 倍にして描く
 //   onBeforeCompile を足すときは、元の m.onBeforeCompile も呼ぶ
 let _toonMap=null;
@@ -37,7 +38,9 @@ export function sorenToonMaterial(opt){
   const look=c=>`${c} *= ${tone}; ${c} = max(mix(vec3(dot(${c}, vec3(0.299, 0.587, 0.114))), ${c}, ${sat}), 0.0);`;
   m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader
     .replace('#include <color_fragment>',`#include <color_fragment>\n\t${look('diffuseColor.rgb')}`)
-    .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>\n\t${look('totalEmissiveRadiance')}`);};
+    .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>\n\t${look('totalEmissiveRadiance')}`)
+    // 影の段では自発光も弱める（いちばん強い向きの光＝1 つ目の平行光で段を決める）
+    .replace('#include <aomap_fragment>',`#include <aomap_fragment>\n#if NUM_DIR_LIGHTS > 0\n\ttotalEmissiveRadiance *= mix(${SOREN_LOOK.shadeGlow.toFixed(3)}, 1.0, texture2D(gradientMap, vec2(dot(normal, directionalLights[0].direction) * 0.5 + 0.5, 0.0)).r);\n#endif`);};
   return m;
 }
 export const SOREN_CHAIR={seat:1.28, z:-1.3};   // 椅子：座面の高さ（床から）と、立っている所からの前後の位置
