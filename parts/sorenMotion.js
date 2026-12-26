@@ -40,7 +40,7 @@ export const SOREN_MOTION={
 //   sit：drop / back=腰を下ろす・うしろへ引く量・bow=途中の前かがみ・arm=腕を前へ出す角
 //   lie：右を下にした横向き（しゃがむ → ひざをつく → 右手をついて横座り → ひじをついて頭を手で支える）
 //     keys=[時刻 0〜1, 腰の [横へたおす, ひねり, 前かがみ], 胸の同じ 3 つ, 頭の同じ 3 つ（どれも床から見た角度）, 左ももの [前へ, 内へ] と ひざ, 右の同じ 3 つ]
-//     slide=横へずれる量・head=右手をそえる所（首から見た頭の上の位置）・sink=床で服がつぶれて見えるよう沈めてよい量
+//     rise=起き上がるときにかける時間の倍率（time × rise 秒。寝るときと同じかゆっくり）・slide=横へずれる量・head=右手をそえる所（首から見た頭の上の位置）・sink=床で服がつぶれて見えるよう沈めてよい量
 // 立っているときの待機：breath=息で胸が前後する角・head=首をかしげる角（座っているときは 3）・arm=腕が息に合わせて開く角・time=1 呼吸の秒数
 export const SOREN_IDLE={breath:0.8,head:1,arm:1.2,time:3.2};
 export const SOREN_ACT={
@@ -52,7 +52,7 @@ export const SOREN_ACT={
       [0.4,   0,0,8,       0,0,16,       0,0,6,      5,0,88,       5,0,88],
       [0.66,  46,-12,0,    64,-22,8,     40,-5,8,    56,-10,122,   54,0,122],
       [1,     88,-15,0,    75,-35,0,     74,-5,4,    35,-22,62,    8,-8,12]],
-    slide:-1.2,head:[-1.02,0.75,0.35],sink:{ワンピース:0.4,ケープ:0.3,リボン:0.3,うしろのすそ:0.8}},
+    rise:1.3,slide:-1.2,head:[-1.02,0.75,0.35],sink:{ワンピース:0.4,ケープ:0.3,リボン:0.3,うしろのすそ:0.8}},
 };
 // createSorenMotion(rig)：play('stand' | 'walk' | 'run' | 'sit' | 'lie') で切り替え（0.25 秒でなめらかにつなぐ）、update(dt) で動かす、rest() ですぐ立ち姿
 //   その場で動く。前へ進ませるときは speed[名前]（root の単位／秒）で動かすと足がすべらない（ほかの速さなら update の rate で足を合わせる）
@@ -241,6 +241,7 @@ export function createSorenMotion(rig){
     speed, sway, sample:(name,p,i=0,c=0)=>name==='stand'?standIdle(i,c):acts[name]?acts[name](p,i,c):sample(name,p),
     get current(){return now;},
     get progress(){return acts[now]?t:0;},   // 座る・寝そべるの進み具合（0〜1）
+    get rising(){return !!acts[now]&&dir<0;},   // 座る・寝そべるから起き上がっている途中か
     // low：座るとき、椅子が SOREN_CHAIR.seat より低い分（足は床に着けたまま、ひざを深く曲げる）
     // quick=true なら起き上がる動きをはさまず、すぐ次の動きへつなぐ
     play(name,{quick=false,low=0}={}){
@@ -255,7 +256,7 @@ export function createSorenMotion(rig){
       let r;
       if(acts[now]){
         clock+=dt*sway.speed; idle=Math.max(0,Math.min(1,idle+(dir>0&&t>=1?dt/0.8:-dt/0.3)));
-        t=Math.max(0,Math.min(1,t+dir*dt/SOREN_ACT[now].time));
+        t=Math.max(0,Math.min(1,t+dir*dt/(SOREN_ACT[now].time*(dir<0?SOREN_ACT[now].rise||1:1))));
         if(dir<0&&t===0){start(next);}
       }
       if(acts[now])r=acts[now](t,idle*sway.amount,clock);
