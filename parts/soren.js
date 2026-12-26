@@ -6,8 +6,8 @@ import { SOREN_RIG, SOREN_CHAIR, createSorenMotion } from './sorenMotion.js';
 //  Soren — 骨つきのキャラクター（手描きの三面図から。形と関節は作業台 workspace/soren-motion.html）
 //  createSoren({ height, line })
 //    原点=足の下（床）・+y が上・+z が正面・左＝+x。height (m) を渡すとその身長にする（渡さなければモデル単位。身長 SOREN_HEIGHT）
-//    line: 輪郭線の太さの倍率（1 = 作業台と同じ、体に対する太さ）
-//    体（頂点の色・影を落とす）・顔（平たい色）・輪郭線の 3 メッシュ。どれも同じ骨で動く SkinnedMesh
+//    line: 輪郭線の太さの倍率（1 = 作業台と同じ、体に対する太さ。0 で輪郭線を作らない）
+//    体（頂点の色・影を落とす）・顔（平たい色）・輪郭線（line > 0 のとき）のメッシュ。どれも同じ骨で動く SkinnedMesh
 //  戻り値 { group, meshes, bones, hands, motion, scale, speed, seat, update(dt, rate) }
 //    motion.play('stand' | 'walk' | 'run' | 'sit' | 'lie')（動きと数値は sorenMotion.js）。rate は歩く・走るの足の速さの倍率
 //    speed: { walk, run } 足がすべらない速さ（group の外の単位／秒）/ seat: 座る高さ（同じ単位。床から）
@@ -72,7 +72,7 @@ export function createSoren({ height = null, line = 1 } = {}) {
       mvPosition.xyz += normalize( normalMatrix * objectNormal ) * lineW * length( modelMatrix[1].xyz );
       gl_Position = projectionMatrix * mvPosition;`);
   };
-  const meshes = [['体', G.body, bodyMat], ['顔', G.face, new THREE.MeshBasicMaterial({ vertexColors: true })], ['輪郭', G.line, lineMat]].map(([name, geo, mat]) => {
+  const meshes = [['体', G.body, bodyMat], ['顔', G.face, new THREE.MeshBasicMaterial({ vertexColors: true })], ...(line > 0 ? [['輪郭', G.line, lineMat]] : [])].map(([name, geo, mat]) => {
     const m = new THREE.SkinnedMesh(readGeo(geo), mat);
     m.name = name; m.castShadow = name === '体'; m.receiveShadow = false;
     m.frustumCulled = false;   // 動くと元の形からはみ出すので、画面の外の判定はしない

@@ -27,6 +27,8 @@
 #drag-tools .sec { background: rgba(255,255,255,0.9); border-radius: 10px; padding: 5px; display: flex; flex-direction: column; gap: 3px; }
 #drag-tools #wf-btn { background: rgba(255,255,255,0.9); border-radius: 10px; padding: 6px 8px; }
 #drag-tools #wf-btn.on { background: #ffe2cc; }
+#drag-tools #line-btn { background: rgba(255,255,255,0.9); border-radius: 10px; padding: 6px 8px; }
+#drag-tools #line-btn.off { background: #e4e4e4; color: #777; }
 #drag-tools .sec-title { font-size: 10px; color: #999; font-weight: bold; letter-spacing: 0.05em; padding: 0 2px; }
 #drag-tools .row { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
 #drag-tools button { background: #eef1f4; border: 2px solid transparent; border-radius: 7px; padding: 3px 4px; font-size: 11px; cursor: pointer; color: #444; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -72,6 +74,7 @@
   <button id="hud-open" title="一覧を出す" hidden>▶ 一覧</button>
   <div id="drag-tools">
     <button id="wf-btn" title="ワイヤーフレーム表示の切り替え">🔲 ワイヤーフレーム</button>
+    <button id="line-btn" title="輪郭線の表示の切り替え（見るだけ。書き出す形には入ったまま）">✏️ 輪郭 ON</button>
     <div class="sec">
       <div class="sec-title">モード</div>
       <div class="row">
@@ -316,6 +319,15 @@ window.addEventListener("touchend",()=>{dragging=false;partUp();});
 window.addEventListener("touchmove",e=>{if(partMove(e.touches[0].clientX,e.touches[0].clientY,{}))return;if(!dragging)return;theta-=(e.touches[0].clientX-prevX)*0.007;phi=Math.max(0.05,Math.min(1.2,phi+(e.touches[0].clientY-prevY)*0.007));prevX=e.touches[0].clientX;prevY=e.touches[0].clientY;updateCam();},{passive:true});
 canvas.addEventListener("wheel",e=>{R_val=Math.max(4,Math.min(110,R_val+e.deltaY*0.03));updateCam();},{passive:true});
 
+// 輪郭線の表示の切り替え（見るだけ。保存・書き出しは変えない）。切り替えた状態はブラウザに覚えておく
+let sorenLineMat=null;
+const lineBtn=document.getElementById('line-btn'), LINE_KEY='workspace-line-off:'+location.pathname;
+function applyLine(){
+  const off=localStorage.getItem(LINE_KEY)==='1';
+  if(sorenLineMat)sorenLineMat.visible=!off;
+  lineBtn.textContent=off?'✏️ 輪郭 OFF':'✏️ 輪郭 ON'; lineBtn.classList.toggle('off',off);
+}
+lineBtn.addEventListener('click',()=>{localStorage.setItem(LINE_KEY,localStorage.getItem(LINE_KEY)==='1'?'0':'1');applyLine();});
 let wireframe=false;
 const wfBtn=document.getElementById('wf-btn');
 function applyWireframe(obj){
@@ -1661,6 +1673,7 @@ function createSoren(){
 
   // 輪郭線：裏返した一回り大きい形。カメラから見た空間で面の向きへふくらませるので、パーツを縦横ちがう倍率で拡縮しても太さがそろい、形からずれない
   const lineMat=new THREE.MeshBasicMaterial({color:C.outline,side:THREE.BackSide});
+  sorenLineMat=lineMat;   // ✏️ 輪郭 で表示を切り替える（リグの写しも同じマテリアルを使うので一緒に消える）
   lineMat.onBeforeCompile=s=>{
     s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`vec4 mvPosition = modelViewMatrix * vec4( transformed, 1.0 );
       #ifdef USE_SKINNING
@@ -2032,6 +2045,7 @@ function bakeSoren(rig){
 }
 
 addObject(createSoren());
+applyLine();
 
 // 置き終わったら：保存があればその配置にする
 //   ブラウザに保存がなければ、リポジトリに入れた配置（soren-motion.layout.json。⬇ JSON と同じ形）を読む。別のブラウザや保存を消したあとでも同じ形で始まる
