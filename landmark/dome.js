@@ -135,9 +135,9 @@ export function domeGeometry({ fillDent = false, inside = false } = {}) {
 }
 
 // くぼみの入口（ローカル。正面 +Z）：当たり判定の多角形に切り込みを入れて、くぼみの中まで歩けるようにする
-//   切り込みは x = ±DENT_HALF_W、奥は z = DENT_BACK まで（くぼみの口の幅・地面近くの奥に合わせた）
-//   ドア（userData.door）は切り込みの中の DENT_DOOR_Z。そこへ近づくと中（洞窟）へ入る
-export const DENT_HALF_W = 1.5, DENT_BACK = 4.4, DENT_DOOR_Z = 5.8;
+//   切り込みは x = ±DENT_HALF_W、奥は z = DENT_BACK まで（くぼみの口の幅より少し広く・地面近くの奥に合わせた）
+//   ドア（userData.door）は切り込みの中の DENT_DOOR_Z。切り込みの中で z が DENT_ENTER_Z より奥に入ると中（洞窟）へ入る（切り込みの幅いっぱい）
+export const DENT_HALF_W = 2.0, DENT_BACK = 4.4, DENT_DOOR_Z = 5.8, DENT_ENTER_Z = 6.3;
 
 export function createDome() {
   const geo = domeGeometry();
