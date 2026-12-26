@@ -30,7 +30,8 @@ function readGeo({ pos, nor, col, skin, index, shade }) {
   if (col) {
     const pal = G.palette.map(c => new THREE.Color(c)), c = new Float32Array(n * 3);
     bytes(col).forEach((k, i) => pal[k].toArray(c, i * 3));
-    if (shade) bytes(shade).forEach((v, i) => { for (let j = 0; j < 3; j++) c[i * 3 + j] *= v / 255 });   // すき間の濃淡（書き出しで焼き込んだ明るさ）
+    const tint = SOREN_LOOK.ao.tint;   // すき間の濃淡（書き出しで焼き込んだ明るさ）。色ごとに効きを変えて青黒く
+    if (shade) bytes(shade).forEach((v, i) => { for (let j = 0; j < 3; j++) c[i * 3 + j] *= Math.pow(v / 255, tint[j]) });
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
   }
   const s = bytes(skin), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);   // 頂点ごとに [骨A, 骨B, B の重み]
@@ -61,7 +62,7 @@ export function createSoren({ height = null, line = 1 } = {}) {
   const skeleton = new THREE.Skeleton(G.bones.map(n => bones[n]));
 
   // 体：アニメ塗り（段の影）。頂点の色で光らせる（自発光 = 色 × GLOW）
-  const bodyMat = sorenToonMaterial({ vertexColors: true, emissive: new THREE.Color().setScalar(GLOW * SOREN_LOOK.tone) });
+  const bodyMat = sorenToonMaterial({ vertexColors: true, emissive: new THREE.Color().setScalar(GLOW) });
   const toonCompile = bodyMat.onBeforeCompile;
   bodyMat.onBeforeCompile = sh => {
     toonCompile(sh);
