@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SOREN_GEO } from './soren.geo.js';
-import { SOREN_RIG, SOREN_CHAIR, createSorenMotion } from './sorenMotion.js';
+import { SOREN_RIG, SOREN_CHAIR, SOREN_LOOK, sorenToonMaterial, createSorenMotion } from './sorenMotion.js';
 
 // ============================================================
 //  Soren — 骨つきのキャラクター（手描きの三面図から。形と関節は作業台 workspace/soren-motion.html）
@@ -18,18 +18,19 @@ import { SOREN_RIG, SOREN_CHAIR, createSorenMotion } from './sorenMotion.js';
 const G = SOREN_GEO;
 export const SOREN_HEIGHT = G.top - G.floor;   // 身長（モデル単位）
 const LINE = 0.028;    // 輪郭線の太さ（モデル単位）
-const GLOW = 0.5;      // 自発光（色に対する割合）
+const GLOW = SOREN_LOOK.glow;   // 自発光（色に対する割合。塗りの数値は sorenMotion.js の SOREN_LOOK）
 const HAND = [3.05, 6.17, -0.09];   // 左手の位置（T ポーズ。右は鏡写し）
 
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 
-function readGeo({ pos, nor, col, skin, index }) {
+function readGeo({ pos, nor, col, skin, index, shade }) {
   const p = new Int16Array(bytes(pos).buffer), n = p.length / 3, g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(p, v => v * G.unit), 3));
   g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(new Int8Array(bytes(nor).buffer), v => v / 127), 3));
   if (col) {
     const pal = G.palette.map(c => new THREE.Color(c)), c = new Float32Array(n * 3);
     bytes(col).forEach((k, i) => pal[k].toArray(c, i * 3));
+    if (shade) bytes(shade).forEach((v, i) => { for (let j = 0; j < 3; j++) c[i * 3 + j] *= v / 255 });   // すき間の濃淡（書き出しで焼き込んだ明るさ）
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
   }
   const s = bytes(skin), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);   // 頂点ごとに [骨A, 骨B, B の重み]
@@ -59,8 +60,8 @@ export function createSoren({ height = null, line = 1 } = {}) {
   group.updateMatrixWorld(true);
   const skeleton = new THREE.Skeleton(G.bones.map(n => bones[n]));
 
-  // 体：頂点の色で光らせる（自発光 = 色 × GLOW）
-  const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color().setScalar(GLOW) });
+  // 体：アニメ塗り（段の影）。頂点の色で光らせる（自発光 = 色 × GLOW）
+  const bodyMat = sorenToonMaterial({ vertexColors: true, emissive: new THREE.Color().setScalar(GLOW) });
   bodyMat.onBeforeCompile = sh => {
     sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vColor;');
   };

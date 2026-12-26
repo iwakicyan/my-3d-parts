@@ -154,7 +154,7 @@
 import * as THREE from 'three';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SOREN_RIG, SOREN_CHAIR, SOREN_STAND, SOREN_ACT, createSorenMotion } from '../parts/sorenMotion.js';   // 関節の位置とモーション（数値もそこ）
+import { SOREN_RIG, SOREN_CHAIR, SOREN_STAND, SOREN_ACT, SOREN_LOOK, sorenToonMaterial, createSorenMotion } from '../parts/sorenMotion.js';   // 関節の位置とモーション（数値もそこ）
 (function() {
 
 const canvas = document.getElementById('eb-canvas');
@@ -1667,7 +1667,7 @@ function createSoren(){
   const S=0.015, X0=407.5, Y0=606, Z0=868;   // 1px の大きさ・正面図の真ん中・足元の高さ・側面図の体の軸
   const C={skin:0xa89e9d, skinDark:0x7a6d6d, green:0x85ca7a, white:0xf7f9f8, blue:0x2c4587, navy:0x1c2d63,
     eye:0xe0f5ee, eyeTop:0xc3ea96, line:0x24262b, outline:0x113440};
-  const OUT=0.028, GLOW=0.5;   // 輪郭線の太さ（パーツの大きさ 1 倍のとき）・自発光（色に対する割合）
+  const OUT=0.028, GLOW=SOREN_LOOK.glow;   // 輪郭線の太さ（パーツの大きさ 1 倍のとき）・自発光（色に対する割合。塗りの数値は sorenMotion.js の SOREN_LOOK）
   const root=new THREE.Group(); root.name='Soren'; root.position.y=-5;
   root.scale.setScalar(SOREN_SCALE);   // 寄って見られるように全体を大きく（保存はパーツの root の中での位置なので、ここを変えても配置は崩れない）
 
@@ -1684,7 +1684,7 @@ function createSoren(){
       mvPosition.xyz += normalize( normalMatrix * lineN ) * ${(OUT*SOREN_SCALE).toFixed(4)};
       gl_Position = projectionMatrix * mvPosition;`);
   };
-  const lambert=c=>{const m=new THREE.MeshLambertMaterial({color:c});m.emissive.set(c).multiplyScalar(GLOW);m.userData.emissiveK=GLOW;return m;};
+  const lambert=c=>{const m=sorenToonMaterial({color:c});m.emissive.set(c).multiplyScalar(GLOW);m.userData.emissiveK=GLOW;return m;};   // アニメ塗り（段の影）
   const basic=c=>new THREE.MeshBasicMaterial({color:c});
 
   // パーツの原点は形の中心。line=輪郭線をつける・solo=左右対称の相手をさがさない（左右ちがう形の髪など）
@@ -2012,6 +2012,35 @@ function rigSoren(root){
   return {group,bones,pos,joints,handles,meshes,skeleton,label,soles,floor,contacts,chair,dispose(){trash.forEach(t=>t.dispose());skeleton.dispose();}};
 }
 
+// すき間の濃淡：T ポーズの体の頂点ごとに、面の向きの半球へ線を何本も出し、近くの体（顔の板は入れない）に当たる割合を暗さにする
+//   近くで当たるほど暗い。返すのは メッシュ → 頂点ごとの暗さ（0=明るい〜SOREN_LOOK.ao.k）。数値は sorenMotion.js の SOREN_LOOK.ao
+function bakeAO(meshes){
+  const {r,rays,k}=SOREN_LOOK.ao, side=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+  const hits=meshes.map(m=>{const g=m.geometry;g.computeBoundingSphere();g.computeBoundingBox();const o=new THREE.Mesh(g,side);o.updateMatrixWorld(true);return o;});
+  // 半球の向き（余弦で重みをつけた、まんべんなく散らした向き。z が面の向き）
+  const dirs=Array.from({length:rays},(_,i)=>{const u=(i+0.5)/rays,a=i*2.39996323,q=Math.sqrt(u);return new THREE.Vector3(Math.cos(a)*q,Math.sin(a)*q,Math.sqrt(1-u));});
+  const rc=new THREE.Raycaster(); rc.far=r;
+  const p=new THREE.Vector3(), n=new THREE.Vector3(), t=new THREE.Vector3(), b=new THREE.Vector3(), d=new THREE.Vector3(), out=new Map();
+  for(const m of meshes){
+    const g=m.geometry, pa=g.attributes.position, na=g.attributes.normal, v=new Float32Array(pa.count);
+    const used=g.index?new Set(g.index.array):null;
+    for(let i=0;i<pa.count;i++){
+      if(used&&!used.has(i))continue;
+      p.fromBufferAttribute(pa,i); n.fromBufferAttribute(na,i).normalize();
+      t.set(Math.abs(n.x)<0.9?1:0,Math.abs(n.x)<0.9?0:1,0).cross(n).normalize(); b.crossVectors(n,t);
+      let occ=0;
+      for(const q of dirs){
+        d.copy(t).multiplyScalar(q.x).addScaledVector(b,q.y).addScaledVector(n,q.z).normalize();
+        rc.set(p.clone().addScaledVector(n,0.01),d);
+        const h=rc.intersectObjects(hits,false)[0];
+        if(h)occ+=1-h.distance/r;
+      }
+      v[i]=k*occ/rays;
+    }
+    out.set(m,v);
+  }
+  side.dispose(); return out;
+}
 // 部品（parts/soren.js）の形を書き出す：コンソールで workspace.bakeSoren() → parts/soren.geo.js の中身（文字列）が返る。形・色・関節の位置を変えたら書き出し直す
 //   T ポーズの形を、体（影のつく色）・顔（平たい色）・輪郭線の 3 つにまとめる
 function bakeSoren(rig){
@@ -2020,9 +2049,10 @@ function bakeSoren(rig){
   const b64=a=>{const u=new Uint8Array(a.buffer);let t='';for(const x of u)t+=String.fromCharCode(x);return btoa(t);};
   const parts={body:[],face:[],line:[]};
   rig.group.traverse(m=>{if(m.isSkinnedMesh)parts[m.userData.outline?'line':m.material.isMeshBasicMaterial?'face':'body'].push(m);});
+  const ao=bakeAO(parts.body);   // 体の頂点ごとのすき間の暗さ（0〜1）
   let top=0; const out={};
   for(const [key,ms] of Object.entries(parts)){
-    const pos=[],nor=[],col=[],skin=[],index=[];
+    const pos=[],nor=[],col=[],skin=[],index=[],shade=[];
     for(const m of ms){
       const g=m.geometry, a=g.attributes, map=new Map(), hex='#'+m.material.color.getHexString();
       let c=palette.indexOf(hex); if(key!=='line'&&c<0)c=palette.push(hex)-1;
@@ -2031,12 +2061,13 @@ function bakeSoren(rig){
           map.set(i,pos.length/3); top=Math.max(top,a.position.getY(i));
           for(const k of ['getX','getY','getZ']){pos.push(Math.round(a.position[k](i)/P));nor.push(Math.round(Math.max(-1,Math.min(1,a.normal[k](i)))*127));}
           if(key!=='line')col.push(c);
+          if(key==='body')shade.push(Math.round(255*(1-ao.get(m)[i])));
           skin.push(a.skinIndex.getX(i),a.skinIndex.getY(i),Math.round(a.skinWeight.getY(i)*255));
         }
         index.push(map.get(i));
       }
     }
-    out[key]={pos:b64(new Int16Array(pos)),nor:b64(new Int8Array(nor)),col:b64(new Uint8Array(col)),skin:b64(new Uint8Array(skin)),index:b64(new Uint16Array(index))};
+    out[key]={pos:b64(new Int16Array(pos)),nor:b64(new Int8Array(nor)),col:b64(new Uint8Array(col)),skin:b64(new Uint8Array(skin)),index:b64(new Uint16Array(index)),...(shade.length?{shade:b64(new Uint8Array(shade))}:{})};
   }
   const data={unit:P,floor:+rig.floor.toFixed(5),top:+top.toFixed(5),bones:Object.keys(rig.bones),palette,
     soles:Object.fromEntries(Object.entries(rig.soles).map(([s,ps])=>[s,ps.map(p=>p.toArray().map(r3))])),
