@@ -29,10 +29,11 @@ export const SOREN_STAND={
 //   leg=片脚の動き [位相, ももを前へ振る角, ひざを曲げる角]。位相 0=足が前で地面につく → duty で後ろで離れる → 1 で次の接地。反対の脚は半周ずれる
 //   arm=腕を振る角・elbow=[ひじの曲げ, 腕が前のとき足す曲げ]・lean=前かがみ・twist=胸のひねり・yaw / roll=腰のひねり / 傾き・sway=体重ののった足へ寄る量
 //   inner=立ち姿の内股をどれだけ残すか（1=立ち姿と同じ・0=まっすぐ）
+//   knee=ひざを外へ開く角（ももを縦の軸で外へひねる。振る向き・ひざの曲がる向きも一緒に外へ）・spread=脚を横へ開く角
 export const SOREN_MOTION={
-  walk:{cycle:1.0,duty:0.5,hop:0,arm:24,elbow:[8,14],lean:2,twist:6,yaw:3,roll:1.5,sway:0.06,inner:1,
+  walk:{cycle:1.0,duty:0.5,hop:0,arm:24,elbow:[8,14],lean:2,twist:6,yaw:3,roll:1.5,sway:0.06,inner:1,knee:7,spread:1.5,
     leg:[[0,22,4],[0.12,14,12],[0.25,3,6],[0.4,-12,4],[0.5,-19,10],[0.6,-16,36],[0.72,4,54],[0.85,22,30],[0.95,25,8]]},
-  run:{cycle:0.62,duty:0.35,hop:0.24,arm:38,elbow:[70,14],lean:10,twist:9,yaw:4,roll:2,sway:0.03,inner:0.25,
+  run:{cycle:0.62,duty:0.35,hop:0.24,arm:38,elbow:[70,14],lean:10,twist:9,yaw:4,roll:2,sway:0.03,inner:0.25,knee:7,spread:1.5,
     leg:[[0,27,28],[0.1,19,46],[0.18,11,48],[0.26,-2,30],[0.35,-17,5],[0.45,-24,45],[0.6,-3,92],[0.75,26,86],[0.88,36,56]]},
 };
 // 座る・寝そべる（立ち姿 → その姿勢へ 1 回動いて、そのあとは小さな動きをくり返す）
@@ -90,8 +91,8 @@ export function createSorenMotion(rig){
     q['胸']=rot(X,m.lean).multiply(rot(Y,(m.twist+m.yaw)*c)).multiply(rot(Z,-m.roll*sn));
     q['頭']=rot(X,-m.lean*0.8).multiply(rot(Y,-m.twist*0.9*c));   // 顔は前を向いたまま
     for(const [s,o] of [['左',0],['右',0.5]]){
-      const p=wrap(ph+o), a=Math.cos(p*TAU);   // a=1 で脚が前・腕はうしろ
-      q[s+'もも']=rot(X,-curve(m.leg,p,1)).multiply(new THREE.Quaternion().slerp(S[s+'もも'],m.inner));
+      const p=wrap(ph+o), a=Math.cos(p*TAU), out=s==='左'?1:-1;   // a=1 で脚が前・腕はうしろ。out：外へ開く向き（左＝+x）
+      q[s+'もも']=rot(Y,out*(m.knee||0)).multiply(rot(X,-curve(m.leg,p,1))).multiply(rot(Z,out*(m.spread||0))).multiply(new THREE.Quaternion().slerp(S[s+'もも'],m.inner));
       q[s+'すね']=S[s+'すね'].clone().multiply(rot(X,Math.max(0,curve(m.leg,p,2))));
       const U=S[s+'うで'];
       q[s+'うで']=rot(X,m.arm*a).multiply(U);
