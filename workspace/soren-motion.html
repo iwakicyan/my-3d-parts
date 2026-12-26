@@ -1684,7 +1684,7 @@ function createSoren(){
       mvPosition.xyz += normalize( normalMatrix * lineN ) * ${(OUT*SOREN_SCALE).toFixed(4)};
       gl_Position = projectionMatrix * mvPosition;`);
   };
-  const lambert=c=>{const m=sorenToonMaterial({color:c});m.emissive.set(c).multiplyScalar(GLOW);m.userData.emissiveK=GLOW;return m;};   // アニメ塗り（段の影）
+  const lambert=c=>{const m=sorenToonMaterial({color:c}),k=GLOW*SOREN_LOOK.tone;m.emissive.set(c).multiplyScalar(k);m.userData.emissiveK=k;return m;};   // アニメ塗り（段の影）
   const basic=c=>new THREE.MeshBasicMaterial({color:c});
 
   // パーツの原点は形の中心。line=輪郭線をつける・solo=左右対称の相手をさがさない（左右ちがう形の髪など）

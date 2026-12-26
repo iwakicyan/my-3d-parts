@@ -61,8 +61,10 @@ export function createSoren({ height = null, line = 1 } = {}) {
   const skeleton = new THREE.Skeleton(G.bones.map(n => bones[n]));
 
   // 体：アニメ塗り（段の影）。頂点の色で光らせる（自発光 = 色 × GLOW）
-  const bodyMat = sorenToonMaterial({ vertexColors: true, emissive: new THREE.Color().setScalar(GLOW) });
+  const bodyMat = sorenToonMaterial({ vertexColors: true, emissive: new THREE.Color().setScalar(GLOW * SOREN_LOOK.tone) });
+  const toonCompile = bodyMat.onBeforeCompile;
   bodyMat.onBeforeCompile = sh => {
+    toonCompile(sh);
     sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vColor;');
   };
   // 輪郭線：裏返した形を、カメラから見た空間で面の向きへふくらませる。太さは体の大きさ（modelMatrix の拡大）に合わせる

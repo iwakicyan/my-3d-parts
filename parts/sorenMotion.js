@@ -17,18 +17,22 @@ export const SOREN_RIG=[
   {name:'すね',parent:'もも',at:[0.67,2.15,0],r:0.17,to:[0.86,0.35,-0.09],side:true,label:'ひざ'},
 ];
 // 見た目（塗り）— 作業台と部品の両方がこれを使う
+//   tone=体の色の明るさの倍率（1 = 作業台で付けた色のまま。小さいほど暗い。顔の板は変えない）
 //   glow=自発光（色に対する割合。大きいほど影が薄く、のっぺりする）
 //   toon=アニメ塗りの段の明るさ（0〜255。光の当たらない側 → 当たる側。段の数 = 個数）
 //   ao=すき間の濃淡（書き出すときに頂点ごとに焼き込む）：r=調べる距離・rays=1 頂点あたりの線の数・k=いちばん暗いときに引く割合
-export const SOREN_LOOK={glow:0.3, toon:[95,170,255], ao:{r:0.9, rays:32, k:0.55}};
-// アニメ塗りのマテリアル（MeshToonMaterial）。color か vertexColors を渡す。自発光は色 × glow
+export const SOREN_LOOK={tone:0.85, glow:0.3, toon:[95,170,255], ao:{r:1.1, rays:32, k:0.75}};
+// アニメ塗りのマテリアル（MeshToonMaterial）。color か vertexColors を渡す。色は tone 倍にして描く（自発光は渡す側で tone をかける）
+//   onBeforeCompile を足すときは、元の m.onBeforeCompile も呼ぶ
 let _toonMap=null;
 export function sorenToonMaterial(opt){
   if(!_toonMap){
     _toonMap=new THREE.DataTexture(new Uint8Array(SOREN_LOOK.toon),SOREN_LOOK.toon.length,1,THREE.RedFormat);
     _toonMap.minFilter=_toonMap.magFilter=THREE.NearestFilter; _toonMap.generateMipmaps=false; _toonMap.needsUpdate=true;
   }
-  return new THREE.MeshToonMaterial({...opt,gradientMap:_toonMap});
+  const m=new THREE.MeshToonMaterial({...opt,gradientMap:_toonMap});
+  m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>\n\tdiffuseColor.rgb *= ${SOREN_LOOK.tone.toFixed(3)};`);};
+  return m;
 }
 export const SOREN_CHAIR={seat:1.28, z:-1.3};   // 椅子：座面の高さ（床から）と、立っている所からの前後の位置
 
