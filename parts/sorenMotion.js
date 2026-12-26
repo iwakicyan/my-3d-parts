@@ -24,7 +24,7 @@ export const SOREN_RIG=[
 //   shadeGlow=影の段での自発光の割合（自発光は光の向きに関係なく明るくするので、影の段では弱めて影を暗く見せる。1 で弱めない）
 //   ao=すき間の濃淡（書き出すときに頂点ごとに焼き込む）：r=調べる距離・rays=1 頂点あたりの線の数・k=いちばん暗いときに引く割合
 //      tint=暗くするときの色ごとの効き [赤, 緑, 青]（1 = 同じだけ。青を小さくすると影が青黒くなる。部品で読むときにかける）
-export const SOREN_LOOK={tone:[0.58,0.62,0.76], sat:1.25, glow:0.1, toon:[45,125,255], shadeGlow:0.3, ao:{r:1.1, rays:32, k:0.75, tint:[1.15,1,0.6]}};
+export const SOREN_LOOK={tone:[0.58,0.62,0.76], sat:1.25, glow:0, toon:[45,125,255], shadeGlow:0.3, ao:{r:1.1, rays:32, k:0.75, tint:[1.15,1,0.6]}};
 // アニメ塗りのマテリアル（MeshToonMaterial）。color か vertexColors を渡す。色と自発光は tone 倍にして、彩度を sat 倍にして描く
 //   onBeforeCompile を足すときは、元の m.onBeforeCompile も呼ぶ
 let _toonMap=null;
