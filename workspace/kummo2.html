@@ -1311,10 +1311,11 @@ const HORN={
   r0:0.36,                // 巻きのはじめの半径
   grow:0.45,              // 1 周でふえる半径の割合
   turns:1.6,              // 巻く回数
-  out:0.55, drift:0.38,   // はじめの 1/4 周で外へ出る量・そのあと 1 周で外へずれる量
-  thick:0.26, tip:0.04,   // 付け根と先の太さ（半径）
+  out:0.6, drift:0.5,     // はじめの 1/4 周で外へ出る量・そのあと 1 周で外へずれる量
+  thick:0.36, tip:0.04,   // 付け根と先の太さ（半径）
   ridges:9, ridge:0.07,   // 節の数・でこぼこの強さ
   seg:36, radial:5,       // 長さ方向・まわりの分割
+  cut:6,                  // 先から切り落とす節（長さ方向の分割）の数。切った所は頂点 1 点で閉じる
   color:'#e6d6b4',
 };
 function createHorn(side){
@@ -1326,16 +1327,17 @@ function createHorn(side){
     const x=C.x+H.out*ease+H.drift*ph/(Math.PI*2);
     pts.push(new THREE.Vector3(side*x, C.y+R*Math.cos(ph), C.z-R*Math.sin(ph)));
   }
+  const M=N-H.cut; pts.length=M+1;   // 先の cut 節を切り落とす（太さは切る前の長さで決めるので、切った所は太いまま）
   const curve=new THREE.CatmullRomCurve3(pts);
-  const geo=new THREE.TubeGeometry(curve,N,1,H.radial,false);
+  const geo=new THREE.TubeGeometry(curve,M,1,H.radial,false);
   // 輪ごとに太さを変える（TubeGeometry は太さ 1 で作り、中心からの距離を縮める）
   const pos=geo.attributes.position, c=new THREE.Vector3(), v=new THREE.Vector3();
-  for(let i=0;i<=N;i++){
-    const t=i/N; curve.getPointAt(t,c);
+  for(let i=0;i<=M;i++){
+    const t=i/N; curve.getPointAt(i/M,c);
     const r=(H.tip+(H.thick-H.tip)*Math.pow(1-t,0.9))*(1+H.ridge*Math.cos(t*H.ridges*Math.PI*2));
     for(let j=0;j<=H.radial;j++){
       const idx=i*(H.radial+1)+j;
-      v.fromBufferAttribute(pos,idx).sub(c).multiplyScalar(r).add(c);
+      v.fromBufferAttribute(pos,idx).sub(c).multiplyScalar(i===M?0:r).add(c);
       pos.setXYZ(idx,v.x,v.y,v.z);
     }
   }
