@@ -10,7 +10,7 @@ import { KAMIHIKOUKI_COLORS } from '../parts/kamihikouki.js';
 //    左右の壁の上を梁がなぞり、奥の壁のあいだに真ん中の箱と煙突、左右の壁を 6 角柱（窓）が貫く
 //    輪と梁の上のライトは、紙ヒコーキと同じ 3 色（KAMIHIKOUKI_COLORS）の光が輪の前の真ん中から左右に分かれて流れ、梁をのぼる
 //    煙突から押しつぶしたローポリの球（煙）が出て、大きくなりながら右後ろへ流れてのぼり、薄くなって消える
-//    真ん中の箱の裏の面（-z）に、埋め込んだコインと「100」の表記、その下に投入口（BACK_SIGN）
+//    真ん中の箱の裏の面（-z）に、埋め込んだコインと「100」の表記（どちらも光る）、その下に投入口（BACK_SIGN）
 //  動き：userData.update(seconds) を毎フレーム呼ぶ（光の流れと煙。seconds は経過時間[秒]）
 //  ライト・煙は輪・梁・煙突の子（userData.outline=true。作業台の一覧に出さない）
 //  userData.height（モデル単位の高さ。煙は入れない）・userData.spawn（前の 6 角形の台の中心。原点から見た Vector3）
@@ -72,6 +72,7 @@ const BACK_SIGN = {
   coin: { x: 0.9, r: 0.34, t: 0.16, out: 0.04, color: '#e3a04c', ring: '#c07a2c' },   // out：面から出る量（残りは埋まる）
   digitH: 0.58, digitT: 0.035, stroke: 0.085, color: '#a9bcc6',
   one: 0.14, zeros: [-0.45, -1.14],          // 数字の真ん中の x
+  glow: 0.8,                                 // コインと数字の自発光の強さ（色に対する割合）
   slot: { x: -0.07, y: 1.39, w: 0.72, h: 0.09 },
 };
 
@@ -101,13 +102,13 @@ function createBackSign() {
   // コイン：円柱を面に埋め、少しだけ出す。表に一回り小さい輪の彫り
   const c = B.coin;
   const coinGeo = new THREE.CylinderGeometry(c.r, c.r, c.t, 20); coinGeo.rotateX(Math.PI / 2);
-  const coin = new THREE.Mesh(coinGeo, new THREE.MeshLambertMaterial({ color: c.color }));
+  const coin = new THREE.Mesh(coinGeo, new THREE.MeshLambertMaterial({ color: c.color, emissive: c.color, emissiveIntensity: B.glow }));
   coin.name = 'コイン'; coin.position.set(c.x, B.y, z - c.out + c.t / 2);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(c.r * 0.68, c.r * 0.07, 4, 20), new THREE.MeshLambertMaterial({ color: c.ring }));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(c.r * 0.68, c.r * 0.07, 4, 20), new THREE.MeshLambertMaterial({ color: c.ring, emissive: c.ring, emissiveIntensity: B.glow }));
   ring.name = 'コインの輪'; ring.position.set(c.x, B.y, z - c.out); ring.scale.z = 0.4;
   g.add(coin, ring);
   // 100
-  const dMat = new THREE.MeshLambertMaterial({ color: B.color });
+  const dMat = new THREE.MeshLambertMaterial({ color: B.color, emissive: B.color, emissiveIntensity: B.glow });
   const one = new THREE.Mesh(signDigitGeo(oneShape()), dMat);
   one.name = '1'; one.position.set(B.one, B.y, z); g.add(one);
   const zGeo = signDigitGeo(zeroShape());
