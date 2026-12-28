@@ -1302,8 +1302,8 @@ updateGroupBtns();
 
 // kummo の亜種のたたき台：雲生き物 kummo（parts/kummo.jsx。coccolith の空を回遊しているもの）を真ん中に置く
 const kummo=createKummo(); kummo.name='kummo';
-// 目のトーラス 2 つは分割を減らす（kummo.jsx の 8×24 → 6×16。元の kummo は変えない）
-kummo.traverse(o=>{ if(o.isMesh&&o.geometry.type==='TorusGeometry'){ const p=o.geometry.parameters; o.geometry.dispose(); o.geometry=new THREE.TorusGeometry(p.radius,p.tube,6,16); } });
+// 目のトーラス 2 つは分割を減らす（kummo.jsx の 8×24 → 6×12。元の kummo は変えない）
+kummo.traverse(o=>{ if(o.isMesh&&o.geometry.type==='TorusGeometry'){ const p=o.geometry.parameters; o.geometry.dispose(); o.geometry=new THREE.TorusGeometry(p.radius,p.tube,6,12); } });
 addObject(kummo);
 
 // メリノー種のようなぐるぐる巻きのツノ（左右 1 本ずつ）：頭の横の上から生え、後ろ → 下 → 前 → 上へ 1 周ちょっと巻く
