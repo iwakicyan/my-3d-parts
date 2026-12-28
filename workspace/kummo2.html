@@ -1303,6 +1303,51 @@ updateGroupBtns();
 // kummo の亜種のたたき台：雲生き物 kummo（parts/kummo.jsx。coccolith の空を回遊しているもの）を真ん中に置く
 const kummo=createKummo(); kummo.name='kummo'; addObject(kummo);
 
+// メリノー種のようなぐるぐる巻きのツノ（左右 1 本ずつ）：頭の横の上から生え、後ろ → 下 → 前 → 上へ 1 周ちょっと巻く
+//   巻くほど巻きの半径が大きくなり、外へずれていくので、先が付け根に当たらない。付け根が太く先へ細く、節のでこぼこを付ける
+//   巻きの面は y-z（横から見た面）。side=+1 が右（+x）、-1 が左
+const HORN={
+  base:[1.0,0.75,0.15],   // 付け根（右のツノ。kummo の原点から）
+  r0:0.42,                // 巻きのはじめの半径
+  grow:0.45,              // 1 周でふえる半径の割合
+  turns:1.2,              // 巻く回数
+  out:0.55, drift:0.2,    // はじめの 1/4 周で外へ出る量・そのあと 1 周で外へずれる量
+  thick:0.17, tip:0.025,  // 付け根と先の太さ（半径）
+  ridges:16, ridge:0.07,  // 節の数・でこぼこの強さ
+  seg:72, radial:6,       // 長さ方向・まわりの分割
+  color:'#e6d6b4',
+};
+function createHorn(side){
+  const H=HORN, C=new THREE.Vector3(H.base[0],H.base[1]-H.r0,H.base[2]);   // 巻きの中心（付け根の真下）
+  const N=H.seg, end=H.turns*Math.PI*2, pts=[];
+  for(let i=0;i<=N;i++){
+    const ph=end*i/N, R=H.r0*(1+H.grow*ph/(Math.PI*2));
+    const k=Math.min(1,ph/(Math.PI/2)), ease=k*k*(3-2*k);
+    const x=C.x+H.out*ease+H.drift*ph/(Math.PI*2);
+    pts.push(new THREE.Vector3(side*x, C.y+R*Math.cos(ph), C.z-R*Math.sin(ph)));
+  }
+  const curve=new THREE.CatmullRomCurve3(pts);
+  const geo=new THREE.TubeGeometry(curve,N,1,H.radial,false);
+  // 輪ごとに太さを変える（TubeGeometry は太さ 1 で作り、中心からの距離を縮める）
+  const pos=geo.attributes.position, c=new THREE.Vector3(), v=new THREE.Vector3();
+  for(let i=0;i<=N;i++){
+    const t=i/N; curve.getPointAt(t,c);
+    const r=(H.tip+(H.thick-H.tip)*Math.pow(1-t,0.9))*(1+H.ridge*Math.cos(t*H.ridges*Math.PI*2));
+    for(let j=0;j<=H.radial;j++){
+      const idx=i*(H.radial+1)+j;
+      v.fromBufferAttribute(pos,idx).sub(c).multiplyScalar(r).add(c);
+      pos.setXYZ(idx,v.x,v.y,v.z);
+    }
+  }
+  geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,new THREE.MeshPhongMaterial({color:H.color,flatShading:true,shininess:20}));
+  mesh.name=side>0?'ツノ 右':'ツノ 左'; mesh.castShadow=true;
+  return mesh;
+}
+const horns=new THREE.Group(); horns.name='ツノ';
+horns.add(createHorn(1),createHorn(-1));
+addObject(horns);
+
 
 
 // 置き終わったら：保存があればその配置にする
