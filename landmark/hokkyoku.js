@@ -10,6 +10,7 @@ import { KAMIHIKOUKI_COLORS } from '../parts/kamihikouki.js';
 //    左右の壁の上を梁がなぞり、奥の壁のあいだに真ん中の箱と煙突、左右の壁を 6 角柱（窓）が貫く
 //    輪と梁の上のライトは、紙ヒコーキと同じ 3 色（KAMIHIKOUKI_COLORS）の光が輪の前の真ん中から左右に分かれて流れ、梁をのぼる
 //    煙突から押しつぶしたローポリの球（煙）が出て、大きくなりながら右後ろへ流れてのぼり、薄くなって消える
+//    真ん中の箱の裏の面（-z）に、埋め込んだコインと「100」の表記、その下に投入口（BACK_SIGN）
 //  動き：userData.update(seconds) を毎フレーム呼ぶ（光の流れと煙。seconds は経過時間[秒]）
 //  ライト・煙は輪・梁・煙突の子（userData.outline=true。作業台の一覧に出さない）
 //  userData.height（モデル単位の高さ。煙は入れない）・userData.spawn（前の 6 角形の台の中心。原点から見た Vector3）
@@ -62,6 +63,62 @@ const SMOKE_R0 = 0.35, SMOKE_R1 = 6.5;   // 出たときと消えるときの半
 const SMOKE_SQUASH = 0.6;   // 上下のつぶし具合（1 でつぶさない）
 const SMOKE_SPIN = 0.12;    // y 軸まわりに回るいちばん速い速さ[rad/秒]
 const SMOKE_COLOR = 0xffffff;
+
+// ── 裏の面のコイン・100・投入口（建物の原点から見た寸法。裏の面は z = BACK_FACE_Z、外向きは -z）
+//   裏から見ると左が +x。左からコイン・1・0・0 と並べ、投入口は下の真ん中
+const BACK_FACE_Z = -3.28997 - BOX_D / 2;
+const BACK_SIGN = {
+  y: 1.25,                                  // コインと数字の真ん中の高さ
+  coin: { x: 0.9, r: 0.34, t: 0.16, out: 0.04, color: '#e3a04c', ring: '#c07a2c' },   // out：面から出る量（残りは埋まる）
+  digitH: 0.58, digitT: 0.035, stroke: 0.085, color: '#a9bcc6',
+  one: 0.14, zeros: [-0.45, -1.14],          // 数字の真ん中の x
+  slot: { x: -0.07, y: 0.72, w: 0.72, h: 0.09 },
+};
+
+// 数字の形（x,y 平面、真ん中が原点）を裏の面から少しだけ出す。押し出しは +z へ伸びるので -z へ向けなおす
+function signDigitGeo(shape) {
+  const g = new THREE.ExtrudeGeometry(shape, { depth: BACK_SIGN.digitT, bevelEnabled: false, curveSegments: 10 });
+  g.rotateY(Math.PI);   // 裏から見て正しい向き（+x が左）に
+  return g;
+}
+function zeroShape() {
+  const ry = BACK_SIGN.digitH / 2, rx = ry * 0.92, s = BACK_SIGN.stroke;
+  const sh = new THREE.Shape(); sh.absellipse(0, 0, rx, ry, 0, Math.PI * 2, false);
+  const hole = new THREE.Path(); hole.absellipse(0, 0, rx - s, ry - s, 0, Math.PI * 2, true);
+  sh.holes.push(hole);
+  return sh;
+}
+function oneShape() {
+  const h = BACK_SIGN.digitH / 2, s = BACK_SIGN.stroke / 2, f = 0.12;   // f：上の旗の長さ（裏から見て左＝押し出し前の -x 側、rotateY で +x になる）
+  return new THREE.Shape([
+    new THREE.Vector2(-s, -h), new THREE.Vector2(s, -h), new THREE.Vector2(s, h),
+    new THREE.Vector2(-s - f * 0.2, h), new THREE.Vector2(-s - f, h - f * 0.7), new THREE.Vector2(-s - f, h - f * 0.7 - BACK_SIGN.stroke * 0.8),
+    new THREE.Vector2(-s, h - BACK_SIGN.stroke * 1.4),
+  ]);
+}
+function createBackSign() {
+  const B = BACK_SIGN, z = BACK_FACE_Z, g = new THREE.Group(); g.name = '裏のコインと投入口';
+  // コイン：円柱を面に埋め、少しだけ出す。表に一回り小さい輪の彫り
+  const c = B.coin;
+  const coinGeo = new THREE.CylinderGeometry(c.r, c.r, c.t, 20); coinGeo.rotateX(Math.PI / 2);
+  const coin = new THREE.Mesh(coinGeo, new THREE.MeshLambertMaterial({ color: c.color }));
+  coin.name = 'コイン'; coin.position.set(c.x, B.y, z - c.out + c.t / 2);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(c.r * 0.68, c.r * 0.07, 4, 20), new THREE.MeshLambertMaterial({ color: c.ring }));
+  ring.name = 'コインの輪'; ring.position.set(c.x, B.y, z - c.out); ring.scale.z = 0.4;
+  g.add(coin, ring);
+  // 100
+  const dMat = new THREE.MeshLambertMaterial({ color: B.color });
+  const one = new THREE.Mesh(signDigitGeo(oneShape()), dMat);
+  one.name = '1'; one.position.set(B.one, B.y, z); g.add(one);
+  const zGeo = signDigitGeo(zeroShape());
+  for (const x of B.zeros) { const m = new THREE.Mesh(zGeo, dMat); m.name = '0'; m.position.set(x, B.y, z); g.add(m); }
+  // 投入口：真っ黒の細長い口（光を受けない）
+  const sl = B.slot;
+  const slot = new THREE.Mesh(new THREE.BoxGeometry(sl.w, sl.h, 0.02), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+  slot.name = '投入口'; slot.position.set(sl.x, sl.y, z - 0.004);
+  g.add(slot);
+  return g;
+}
 
 // 上から見た形（x,z）を y 方向に h だけ押し出す（底が y=0）
 function extrudeXZ(outer, holes, h) {
@@ -221,6 +278,7 @@ export function createHokkyoku() {
     if (kind === 'chimney') updateSmoke = createSmoke(mesh);
     root.add(mesh);
   }
+  root.add(createBackSign());
   root.updateMatrixWorld(true);
   const box = new THREE.Box3();
   root.traverse(o => { if (o.isMesh && o.name !== '煙') box.expandByObject(o); });
