@@ -14,6 +14,7 @@ import { KAMIHIKOUKI_COLORS } from '../parts/kamihikouki.js';
 //  動き：userData.update(seconds) を毎フレーム呼ぶ（光の流れと煙。seconds は経過時間[秒]）
 //  ライト・煙は輪・梁・煙突の子（userData.outline=true。作業台の一覧に出さない）
 //  userData.height（モデル単位の高さ。煙は入れない）・userData.spawn（前の 6 角形の台の中心。原点から見た Vector3）
+//  userData.back（裏の投入口の当たりと位置）・userData.setSmokeColorful(on)（煙を緑・青・オレンジにする）
 // ============================================================
 
 // 作業台で整えた配置。パーツごとの、建物の原点から見た 4x4 行列（列優先）と色。形は kind ごとに下の hokkyokuPartGeo で作る
@@ -75,6 +76,7 @@ const BACK_SIGN = {
   glow: 0.8,                                 // コインと数字の自発光の強さ（色に対する割合）
   slot: { x: -0.07, y: 1.06, w: 1.08, h: 0.135 },
 };
+const BACK_REACH_OUT = 2;   // 近づいたかを測る点の、裏の面からの距離（モデル単位）
 
 // 数字の形（x,y 平面、真ん中が原点）を裏の面から少しだけ出す。押し出しは +z へ伸びるので -z へ向けなおす
 function signDigitGeo(shape) {
@@ -118,6 +120,20 @@ function createBackSign() {
   const slot = new THREE.Mesh(new THREE.BoxGeometry(sl.w, sl.h, 0.02), new THREE.MeshBasicMaterial({ color: 0x000000 }));
   slot.name = '投入口'; slot.position.set(sl.x, sl.y, z - 0.004);
   g.add(slot);
+  // 近づいたときに点滅する光（ドアの光る輪郭と同じ作り：userData.glow = { group, halo, edges }。main.js の setDoorGlow で点ける）
+  //   口よりひと回り大きい薄い板を口の裏（壁のすぐ外）に置くので、口のまわりだけ光って見える
+  const GLOW = 0xBFF4FF, pad = 0.07;
+  const halo = new THREE.Mesh(new THREE.BoxGeometry(sl.w + pad * 2, sl.h + pad * 2, 0.008),
+    new THREE.MeshBasicMaterial({ color: GLOW, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+  halo.position.z = 0.0045;   // 口（厚み 0.02）の表より奥・壁の面より外
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(slot.geometry), new THREE.LineBasicMaterial({ color: GLOW, transparent: true }));
+  const glow = new THREE.Group(); glow.name = '投入口の光'; glow.userData.outline = true; glow.visible = false;
+  glow.add(halo, edges); slot.add(glow);
+  slot.userData.glow = { group: glow, halo, edges };
+  // コインを入れるときの投入口の位置と向き（ローカル +z が外向きの法線。coinDrop.js の slot）
+  const anchor = new THREE.Object3D(); anchor.name = '投入口の前'; anchor.position.set(sl.x, sl.y, z); anchor.rotation.y = Math.PI;
+  g.add(anchor);
+  g.userData.slotMesh = slot; g.userData.slotAnchor = anchor;
   return g;
 }
 
@@ -232,6 +248,9 @@ function flowMaterial() {
 }
 
 // 煙：SMOKE_EVERY 秒ごとに 1 つ出す。使い回す球を parent（煙突）の子にして、update(seconds) で動かす
+//   setColorful(true) で、煙を 1 つずつ緑・青・オレンジ（紙ヒコーキの 3 色）の順に色を付け、少し光らせる
+const SMOKE_COLORFUL = [2, 0, 1].map(i => new THREE.Color(KAMIHIKOUKI_COLORS[i].color));   // 緑・青・オレンジ
+const SMOKE_COLORFUL_GLOW = 0.5;   // 色付きの煙の自発光（色に対する割合）
 function createSmoke(parent) {
   const top = CHIMNEY_H;   // 煙突の口の高さ（煙突の原点から）
   const sg = new THREE.IcosahedronGeometry(1, 0);
@@ -243,7 +262,13 @@ function createSmoke(parent) {
     parent.add(m); puffs.push(m);
   }
   const smooth = x => x * x * (3 - 2 * x);
-  return T => {
+  let colorful = false;
+  const paint = (m, n) => {
+    if (!colorful) { m.material.color.set(SMOKE_COLOR); m.material.emissive.setRGB(0, 0, 0); return; }
+    const c = SMOKE_COLORFUL[((n % 3) + 3) % 3];
+    m.material.color.copy(c); m.material.emissive.copy(c).multiplyScalar(SMOKE_COLORFUL_GLOW);
+  };
+  const update = T => {
     const last = Math.floor(T / SMOKE_EVERY);   // いちばん新しい煙の番号
     for (let n = last; n > last - N; n--) {
       const m = puffs[((n % N) + N) % N], t = (T - n * SMOKE_EVERY) / SMOKE_LIFE;   // t：出てから消えるまで 0→1
@@ -252,6 +277,7 @@ function createSmoke(parent) {
         m.userData.born = n;
         m.userData.rot0 = Math.random() * Math.PI * 2;
         m.userData.spin = (Math.random() * 2 - 1) * SMOKE_SPIN;
+        paint(m, n);
       }
       const r = SMOKE_R0 + (SMOKE_R1 - SMOKE_R0) * Math.sqrt(t), h = SMOKE_DRIFT * Math.pow(t, 1.5);
       m.visible = true;
@@ -261,6 +287,8 @@ function createSmoke(parent) {
       m.material.opacity = Math.min(1, t / 0.08) * (1 - smooth(Math.max(0, (t - 0.45) / 0.55)));
     }
   };
+  const setColorful = on => { colorful = on; for (const m of puffs) if (m.userData.born >= 0) paint(m, m.userData.born); };   // 出ている煙もすぐ塗りなおす
+  return { update, setColorful };
 }
 
 export function createHokkyoku() {
@@ -268,7 +296,8 @@ export function createHokkyoku() {
   const { mat: flowMat, uniforms: flowU } = flowMaterial();
   const ringTiles = ringTilesGeo();
   const beamTiles = beamTilesGeo(ringTiles.last);
-  let updateSmoke = () => {};
+  let smoke = { update: () => {}, setColorful: () => {} };
+  let boxMesh = null;
   for (const { name, kind, color, m } of HOKKYOKU_LAYOUT) {
     const mat = new THREE.MeshLambertMaterial({ color, flatShading: kind === 'window' });
     const mesh = new THREE.Mesh(hokkyokuPartGeo(kind), mat);
@@ -276,15 +305,24 @@ export function createHokkyoku() {
     new THREE.Matrix4().fromArray(m).decompose(mesh.position, mesh.quaternion, mesh.scale);
     const tiles = kind === 'ring' ? ringTiles.geo : kind === 'beam' ? beamTiles : null;
     if (tiles) { const t = new THREE.Mesh(tiles, flowMat); t.name = 'ライト'; t.userData.outline = true; mesh.add(t); }
-    if (kind === 'chimney') updateSmoke = createSmoke(mesh);
+    if (kind === 'chimney') smoke = createSmoke(mesh);
+    if (kind === 'box') boxMesh = mesh;
     root.add(mesh);
   }
-  root.add(createBackSign());
+  const sign = createBackSign();
+  root.add(sign);
   root.updateMatrixWorld(true);
   const box = new THREE.Box3();
   root.traverse(o => { if (o.isMesh && o.name !== '煙') box.expandByObject(o); });
   root.userData.height = box.max.y;
   root.userData.spawn = HOKKYOKU_SPAWN.clone();
-  root.userData.update = seconds => { flowU.uTime.value = seconds; updateSmoke(seconds); };
+  root.userData.update = seconds => { flowU.uTime.value = seconds; smoke.update(seconds); };
+  root.userData.setSmokeColorful = smoke.setColorful;
+  // 裏の投入口：sign（コイン・100・投入口。コインを入れる当たり）、slotMesh（点滅する口）、slotAnchor（コインが出る位置と向き）、
+  //   box（真ん中の箱。タップの当たり）、backPoint（近づいたか測る点。裏の面から BACK_REACH_OUT 外。原点から見た Vector3）
+  root.userData.back = {
+    sign, slotMesh: sign.userData.slotMesh, slotAnchor: sign.userData.slotAnchor, box: boxMesh,
+    backPoint: new THREE.Vector3(0, 0, BACK_FACE_Z - BACK_REACH_OUT),
+  };
   return root;
 }
