@@ -1301,7 +1301,10 @@ updateGroupBtns();
 //   色を変えると自発光は変えない。material.userData.emissiveK（色に対する割合）を入れておくと色に合わせて変える
 
 // kummo の亜種のたたき台：雲生き物 kummo（parts/kummo.jsx。coccolith の空を回遊しているもの）を真ん中に置く
-const kummo=createKummo(); kummo.name='kummo'; addObject(kummo);
+const kummo=createKummo(); kummo.name='kummo';
+// 目のトーラス 2 つは分割を減らす（kummo.jsx の 8×24 → 6×16。元の kummo は変えない）
+kummo.traverse(o=>{ if(o.isMesh&&o.geometry.type==='TorusGeometry'){ const p=o.geometry.parameters; o.geometry.dispose(); o.geometry=new THREE.TorusGeometry(p.radius,p.tube,6,16); } });
+addObject(kummo);
 
 // メリノー種のようなぐるぐる巻きのツノ（左右 1 本ずつ）：頭の横の上から生え、後ろ → 下 → 前 → 上へ 1 周ちょっと巻く
 //   巻くほど巻きの半径が大きくなり、外へずれていくので、先が付け根に当たらない。付け根が太く先へ細く、節のでこぼこを付ける
