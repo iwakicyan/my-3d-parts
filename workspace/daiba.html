@@ -1439,13 +1439,25 @@ updateGroupBtns();
     c.rotation.y=a;
     const mouth=new THREE.Mesh(new THREE.CircleGeometry(R*0.68,16),hole); mouth.position.z=L+0.01; mouth.userData.outline=true; c.add(mouth);
   }
-  // 階段：六角柱の左右の面（±x）から土台の上の面へ下りる 5 段。いちばん上の段の上が六角柱の上の面の 5/6 の高さ
-  const faceX=HEX_R*Math.cos(Math.PI/6)*HEX_S[0];
-  for(const sgn of [-1,1]){
-    const steps=5, W=1.1, D=0.45, Z=HEX_Z-0.6;
-    for(let i=0;i<steps;i++){
-      const h=(HEX_TOP-BASE_TOP)*(steps-i)/(steps+1);
-      add(sgn<0?'右の階段':'左の階段',new THREE.BoxGeometry(D,h,W),step,[sgn*(faceX+D*(i+0.5)),BASE_TOP+h/2,Z]);
+  // 階段：六角柱の左右の面から土台へ下りる 6 段（右 = -x、左 = +x の鏡写し）
+  //   作業台で整えた配置（09:29 の保存。グループで回して少しつぶした形）を焼き込んだもの。いちばん上の段はそのままで、その下を 6 段目まで同じ踏み幅で並べる
+  //   段の高さはいちばん上の段（TOP_H）の 5/6・4/6・…・1/6。どの段も底は y=STAIR_BOTTOM
+  //   向きと倍率（3x3、列優先・右側）はグループのつぶしで少しゆがむので形に焼き込み、位置だけ position にする
+  {
+    const W=1.1, D=0.45, SY=1.06077, STAIR_BOTTOM=0.2175, TOP_H=2.3242, STEPS=6;
+    const TOP_LIN=[-0.75491,0,3.14338, 0,SY,0, -1.82005,0,-0.28598], TOP_P=[-4.14169,0.49697];   // いちばん上の段（右）[x, z]
+    const LIN=[-0.23784,0,0.99037, 0,SY,0, -1.82005,0,-0.28598];   // 2 段目から下（右）
+    const P2=[-3.89987,-0.43218], STEP=[0.10703,-0.44567];   // 2 段目の位置 [x, z]・1 段ごとのずれ（右）
+    const put=(name,h,lin,x,z,sgn)=>{
+      const m=new THREE.Matrix4().set(lin[0],lin[3],lin[6],0, lin[1],lin[4],lin[7],0, lin[2],lin[5],lin[8],0, 0,0,0,1);
+      if(sgn>0){const f=new THREE.Matrix4().makeScale(-1,1,1); m.premultiply(f).multiply(f);}   // x=0 の面で鏡写し
+      const g=new THREE.BoxGeometry(D,h,W); g.applyMatrix4(m);
+      add(name,g,step,[sgn>0?-x:x,STAIR_BOTTOM+h*SY/2,z]);
+    };
+    for(const sgn of [-1,1]){
+      const name=sgn<0?'右の階段':'左の階段';
+      put(name,TOP_H,TOP_LIN,TOP_P[0],TOP_P[1],sgn);
+      for(let j=1;j<STEPS;j++) put(name,TOP_H*(STEPS-j)/STEPS,LIN,P2[0]+STEP[0]*(j-1),P2[1]+STEP[1]*(j-1),sgn);
     }
   }
   addObject(daiba);
